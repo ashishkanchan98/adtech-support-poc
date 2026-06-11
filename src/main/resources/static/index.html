@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AdTech Support Agent</title>
+<style>
+:root {
+  --bg:       #eef1f6;
+  --bg2:      #f8fafc;
+  --bg3:      #e4e9f2;
+  --border:   #c8d0de;
+  --border2:  #b0bcd0;
+  --text:     #0f1623;
+  --text2:    #2d3a52;
+  --text3:    #64748b;
+  --green:    #047857;
+  --green-d:  #bbf7d0;
+  --purple:   #4f46e5;
+  --purple-d: #c7d2fe;
+  --amber:    #92400e;
+  --amber-d:  #fde68a;
+  --red:      #b91c1c;
+  --red-d:    #fecaca;
+  --blue:     #1d4ed8;
+  --blue-d:   #bfdbfe;
+  --sans:     -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono:     'JetBrains Mono', 'Fira Code', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; }
+
+/* ── Layout ── */
+.shell { display: flex; height: 100vh; overflow: hidden; }
+.sidebar { width: 220px; flex-shrink: 0; background: #dde3ef; border-right: 2px solid var(--border); display: flex; flex-direction: column; }
+.main { flex: 1; overflow-y: auto; }
+
+/* ── Sidebar ── */
+.logo { padding: 20px 18px 16px; border-bottom: 1px solid var(--border); }
+.logo h1 { font-size: 13px; font-weight: 700; color: var(--text); }
+.logo p  { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.logo .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 5px; animation: pulse 2s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 18px; cursor: pointer; font-size: 13px;
+  color: var(--text2); border-left: 2px solid transparent;
+  transition: all .1s;
+}
+.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item.active { background: var(--purple-d); color: var(--purple); border-left-color: var(--purple); font-weight: 600; }
+.nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+.stats-box { margin: 16px 12px; background: #c8d4e8; border: 1.5px solid var(--border2); border-radius: 8px; padding: 12px; }
+.stat { display: flex; justify-content: space-between; font-size: 12px; padding: 4px 0; }
+.stat-label { color: var(--text3); }
+.stat-val { font-weight: 600; font-family: var(--mono); }
+
+/* ── Top bar ── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 28px; border-bottom: 2px solid var(--border);
+  background: #ffffff; position: sticky; top: 0; z-index: 10;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+.topbar h2 { font-size: 15px; font-weight: 600; }
+.topbar-actions { display: flex; gap: 8px; }
+.btn {
+  padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 600;
+  cursor: pointer; border: 1.5px solid var(--border2); background: #ffffff;
+  color: var(--text2); transition: all .12s; white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+.btn:hover { border-color: var(--purple); color: var(--purple); background: var(--purple-d); }
+.btn.primary { background: var(--purple); border-color: var(--purple); color: #fff; }
+.btn.primary:hover { background: #9990e8; }
+.btn.success { background: var(--green-d); border-color: var(--green); color: var(--green); }
+.btn:disabled { opacity: .4; cursor: default; }
+
+/* ── Page sections ── */
+.page { display: none; padding: 28px; }
+.page.active { display: block; }
+
+/* ── Query Form ── */
+.query-form { max-width: 780px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group.full { grid-column: 1 / -1; }
+label { font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; }
+input, textarea, select {
+  background: var(--bg2); border: 1.5px solid var(--border2); border-radius: 6px;
+  color: var(--text); font-family: var(--sans); font-size: 13px; padding: 8px 12px;
+  transition: border .12s; outline: none;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-d); }
+input::placeholder, textarea::placeholder { color: var(--text3); }
+textarea { resize: vertical; min-height: 80px; }
+select option { background: #fff; color: var(--text); }
+
+/* ── Response box ── */
+.response-box {
+  background: #ffffff; border: 2px solid var(--border); border-radius: 8px;
+  padding: 16px; margin-top: 16px; display: none;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+}
+.response-box.visible { display: block; }
+.response-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.response-title { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; }
+.answer-text { font-size: 13px; color: var(--text); line-height: 1.7; white-space: pre-wrap; }
+.tools-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tool-chip {
+  font-size: 11px; padding: 2px 8px; border-radius: 10px;
+  background: var(--purple-d); color: var(--purple); font-family: var(--mono);
+}
+.loading { display: flex; align-items: center; gap: 10px; color: var(--text2); font-size: 13px; }
+.spinner {
+  width: 16px; height: 16px; border: 2px solid var(--border);
+  border-top-color: var(--purple); border-radius: 50%;
+  animation: spin .8s linear infinite; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Tickets table ── */
+.filter-bar { display: flex; gap: 8px; margin-bottom: 16px; align-items: center; flex-wrap: wrap; }
+.filter-input { flex: 1; min-width: 180px; }
+.status-filter { width: 160px; }
+.ticket-count { font-size: 12px; color: var(--text3); margin-left: auto; }
+
+.tickets-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tickets-table th {
+  padding: 10px 14px; text-align: left; font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .06em; color: var(--text2);
+  background: #dde3ef; border-bottom: 2px solid var(--border); white-space: nowrap;
+}
+.tickets-table td {
+  padding: 12px 14px; border-bottom: 1px solid var(--border);
+  color: var(--text2); vertical-align: top; background: #ffffff;
+}
+.tickets-table tr:hover td { background: #eef1f6; cursor: pointer; }
+.ticket-query { color: var(--text); font-weight: 500; max-width: 280px; }
+.ticket-query p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; }
+.ticket-answer { max-width: 320px; }
+.ticket-answer p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 320px; color: var(--text2); }
+.status-badge {
+  display: inline-block; font-size: 10px; font-weight: 600; padding: 2px 8px;
+  border-radius: 10px; white-space: nowrap;
+}
+.status-RESOLVED_BY_AGENT { background: var(--green-d); color: var(--green); }
+.status-ESCALATED         { background: var(--amber-d); color: var(--amber); }
+.status-PENDING           { background: var(--blue-d);  color: var(--blue); }
+.ts { font-family: var(--mono); font-size: 11px; color: var(--text3); }
+.tools-mini { display: flex; flex-wrap: wrap; gap: 3px; max-width: 200px; }
+.tool-mini { font-size: 10px; padding: 1px 5px; border-radius: 6px; background: var(--bg3); color: var(--text3); font-family: var(--mono); }
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text3); }
+.empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+.empty-state p { font-size: 14px; }
+
+/* ── Ticket modal ── */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7);
+  z-index: 100; align-items: center; justify-content: center; padding: 24px;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
+  max-width: 700px; width: 100%; max-height: 85vh; overflow-y: auto;
+}
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px 20px; border-bottom: 1px solid var(--border);
+}
+.modal-header h3 { font-size: 14px; font-weight: 600; }
+.modal-close { cursor: pointer; color: var(--text3); font-size: 18px; line-height: 1; padding: 2px 6px; }
+.modal-close:hover { color: var(--text); }
+.modal-body { padding: 20px; }
+.modal-field { margin-bottom: 16px; }
+.modal-field-label { font-size: 10px; font-weight: 600; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 6px; }
+.modal-field-value { font-size: 13px; color: var(--text); line-height: 1.6; }
+.modal-field-value.mono { font-family: var(--mono); font-size: 12px; color: var(--blue); }
+.modal-answer { background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 12px; white-space: pre-wrap; font-size: 13px; line-height: 1.7; }
+
+/* ── API Reference ── */
+.api-section { margin-bottom: 28px; }
+.api-section h3 { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.api-endpoint {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 14px; background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 8px; margin-bottom: 8px;
+}
+.method-badge {
+  font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 4px;
+  font-family: var(--mono); flex-shrink: 0; margin-top: 1px;
+}
+.method-GET  { background: var(--green-d); color: var(--green); }
+.method-POST { background: var(--blue-d);  color: var(--blue); }
+.endpoint-path { font-family: var(--mono); font-size: 12px; color: var(--text); font-weight: 500; }
+.endpoint-desc { font-size: 12px; color: var(--text2); margin-top: 3px; }
+.try-btn { margin-left: auto; flex-shrink: 0; }
+.code-block {
+  background: #e8ecf4; border: 1.5px solid var(--border2); border-radius: 6px;
+  padding: 12px 14px; font-family: var(--mono); font-size: 12px; line-height: 1.6;
+  color: #1e293b; overflow-x: auto; white-space: pre; margin-top: 8px;
+}
+
+/* ── Callout ── */
+.callout { border-radius: 8px; padding: 12px 14px; font-size: 13px; line-height: 1.6; margin-bottom: 16px; display: flex; gap: 10px; }
+.callout.info { background: var(--blue-d); border-left: 3px solid var(--blue); color: #a8ccf5; }
+.callout.warn { background: var(--amber-d); border-left: 3px solid var(--amber); color: #e5b46a; }
+
+/* ── DB Page ── */
+.db-info { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 12px; margin-bottom: 24px; }
+.db-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+.db-card-label { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text3); margin-bottom: 6px; }
+.db-card-value { font-size: 22px; font-weight: 700; font-family: var(--mono); }
+.db-card-sub { font-size: 11px; color: var(--text3); margin-top: 3px; }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ── Sidebar ── -->
+  <aside class="sidebar">
+    <div class="logo">
+      <h1><span class="dot"></span>AdTech Support</h1>
+      <p>AI Agent POC · Groq + Llama 3.3</p>
+    </div>
+
+    <nav style="margin-top:8px">
+      <div class="nav-item active" onclick="showPage('query')">
+        <span class="nav-icon">✦</span> New Query
+      </div>
+      <div class="nav-item" onclick="showPage('tickets')">
+        <span class="nav-icon">☰</span> All Tickets
+      </div>
+      <div class="nav-item" onclick="showPage('database')">
+        <span class="nav-icon">◫</span> Database
+      </div>
+      <div class="nav-item" onclick="showPage('api')">
+        <span class="nav-icon">⌘</span> API Reference
+      </div>
+    </nav>
+
+    <div class="stats-box">
+      <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:8px">Live Stats</div>
+      <div class="stat"><span class="stat-label">Total Tickets</span><span class="stat-val" id="stat-total" style="color:var(--blue)">—</span></div>
+      <div class="stat"><span class="stat-label">Resolved</span><span class="stat-val" id="stat-resolved" style="color:var(--green)">—</span></div>
+      <div class="stat"><span class="stat-label">Escalated</span><span class="stat-val" id="stat-escalated" style="color:var(--amber)">—</span></div>
+      <div class="stat"><span class="stat-label">LLM Model</span><span class="stat-val" style="color:var(--purple);font-size:10px">Llama 3.3</span></div>
+    </div>
+
+    <div style="padding:12px 18px;margin-top:auto;border-top:1px solid var(--border)">
+      <div style="font-size:10px;color:var(--text3);margin-bottom:4px">Service URL</div>
+      <div style="font-size:10px;font-family:var(--mono);color:var(--text3);word-break:break-all" id="service-url-display"></div>
+    </div>
+  </aside>
+
+  <!-- ── Main ── -->
+  <div style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+
+    <!-- ── Top bar ── -->
+    <div class="topbar">
+      <h2 id="page-title">New Support Query</h2>
+      <div class="topbar-actions">
+        <button class="btn" onclick="loadTickets()">↻ Refresh</button>
+        <button class="btn success" onclick="showPage('query')">+ New Query</button>
+      </div>
+    </div>
+
+    <!-- ── Pages ── -->
+    <div style="flex:1;overflow-y:auto">
+
+      <!-- ── Query Page ── -->
+      <div class="page active" id="page-query" style="max-width:900px">
+
+        <div class="callout info">
+          <span>ℹ</span>
+          <span>The AI agent calls up to 6 tool rounds in parallel, cross-references live mock data with the knowledge base, and returns a ranked diagnosis with fix steps.</span>
+        </div>
+
+        <div class="query-form">
+          <div class="form-group full" style="margin-bottom:12px">
+            <label>Support Query *</label>
+            <textarea id="q-query" placeholder="e.g. My campaign is not delivering any impressions, why?" rows="3"></textarea>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Advertiser ID</label>
+              <input id="q-advertiserId" placeholder="e.g. ADV-8821"/>
+            </div>
+            <div class="form-group">
+              <label>Account Tier</label>
+              <select id="q-accountTier">
+                <option value="">Select tier</option>
+                <option value="ENTERPRISE">Enterprise</option>
+                <option value="SELF_SERVE">Self Serve</option>
+                <option value="MANAGED">Managed</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Campaign ID</label>
+              <input id="q-campaignId" placeholder="e.g. CMP-4491"/>
+            </div>
+            <div class="form-group">
+              <label>Line Item ID</label>
+              <input id="q-lineItemId" placeholder="e.g. LI-1234"/>
+            </div>
+            <div class="form-group">
+              <label>Creative ID</label>
+              <input id="q-creativeId" placeholder="e.g. CRE-5678"/>
+            </div>
+            <div class="form-group">
+              <label>Deal ID</label>
+              <input id="q-dealId" placeholder="e.g. DEAL-7723"/>
+            </div>
+            <div class="form-group">
+              <label>Pixel ID</label>
+              <input id="q-pixelId" placeholder="e.g. PIX-3301"/>
+            </div>
+            <div class="form-group">
+              <label>Segment ID</label>
+              <input id="q-segmentId" placeholder="e.g. SEG-9012"/>
+            </div>
+          </div>
+
+          <!-- Quick test scenarios — click to fill + auto-submit -->
+          <div style="margin-bottom:14px">
+            <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin-bottom:8px">
+              Quick Test Scenarios <span style="font-weight:400;color:var(--text3)">— click to run instantly</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <button class="btn" style="border-color:var(--red);color:var(--red)" onclick="fillScenario('campaign-bad')">📉 Campaign Not Delivering</button>
+              <button class="btn" style="border-color:var(--green);color:var(--green)" onclick="fillScenario('campaign-good')">✅ Healthy Campaign</button>
+              <button class="btn" style="border-color:var(--amber);color:var(--amber)" onclick="fillScenario('bid-floor')">💰 Bid Below Floor</button>
+              <button class="btn" style="border-color:var(--purple);color:var(--purple)" onclick="fillScenario('pmp-deal')">🤝 PMP Deal Zero Bids</button>
+              <button class="btn" style="border-color:var(--blue);color:var(--blue)" onclick="fillScenario('pixel')">📊 Pixel Not Attributing</button>
+            </div>
+          </div>
+
+          <button class="btn primary" id="submit-btn" onclick="submitQuery()" style="padding:9px 24px;font-size:13px">
+            ▶ Submit to AI Agent
+          </button>
+        </div>
+
+        <!-- Response -->
+        <div class="response-box" id="response-box">
+          <div class="response-header">
+            <span class="response-title">Agent Response</span>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span id="resp-status-badge" class="status-badge"></span>
+              <span id="resp-ticket-id" style="font-size:11px;font-family:var(--mono);color:var(--text3)"></span>
+            </div>
+          </div>
+          <div id="resp-content"></div>
+        </div>
+
+      </div>
+
+      <!-- ── Tickets Page ── -->
+      <div class="page" id="page-tickets">
+
+        <div class="filter-bar">
+          <input class="filter-input" type="text" id="search-input" placeholder="Search by query or answer..." oninput="filterTickets()"/>
+          <select class="status-filter" id="status-filter" onchange="filterTickets()">
+            <option value="">All Statuses</option>
+            <option value="RESOLVED_BY_AGENT">Resolved by Agent</option>
+            <option value="ESCALATED">Escalated</option>
+            <option value="PENDING">Pending</option>
+          </select>
+          <span class="ticket-count" id="ticket-count"></span>
+        </div>
+
+        <div style="overflow-x:auto">
+          <table class="tickets-table">
+            <thead>
+              <tr>
+                <th>Ticket ID</th>
+                <th>Query</th>
+                <th>Answer Preview</th>
+                <th>Tools Used</th>
+                <th>Status</th>
+                <th>Created At</th>
+              </tr>
+            </thead>
+            <tbody id="tickets-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="empty-state" id="empty-state" style="display:none">
+          <div class="icon">🎫</div>
+          <p>No tickets yet. Submit a query to create one.</p>
+        </div>
+
+      </div>
+
+      <!-- ── Database Page ── -->
+      <div class="page" id="page-database">
+
+        <div class="callout warn">
+          <span>⚠</span>
+          <span><strong>H2 In-Memory Database</strong> — data is lost on every Cloud Run restart or new deployment. For production, migrate to Cloud SQL PostgreSQL.</span>
+        </div>
+
+        <div class="db-info" id="db-info"></div>
+
+        <div style="margin-bottom:16px">
+          <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px">Schema</div>
+          <div class="code-block">CREATE TABLE support_tickets (
+    id           VARCHAR(36) PRIMARY KEY,
+    query        TEXT NOT NULL,
+    advertiser_id VARCHAR(64),
+    agent_answer  TEXT,
+    tools_used    TEXT,
+    status        VARCHAR(32),
+    created_at    TIMESTAMPTZ,
+    resolved_at   TIMESTAMPTZ
+);</div>
+        </div>
+
+        <div style="margin-bottom:16px">
+          <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:8px">All Records</div>
+          <div style="overflow-x:auto">
+            <table class="tickets-table" id="db-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Query</th>
+                  <th>Advertiser</th>
+                  <th>Tools Used</th>
+                  <th>Status</th>
+                  <th>Created At</th>
+                </tr>
+              </thead>
+              <tbody id="db-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ── API Reference Page ── -->
+      <div class="page" id="page-api">
+
+        <div class="callout info">
+          <span>ℹ</span>
+          <span>Service URL: <strong id="api-url-display" style="font-family:var(--mono)"></strong></span>
+        </div>
+
+        <div class="api-section">
+          <h3>Support Queries</h3>
+
+          <div class="api-endpoint">
+            <span class="method-badge method-POST">POST</span>
+            <div>
+              <div class="endpoint-path">/api/v1/support/query</div>
+              <div class="endpoint-desc">Submit a support query — runs the full agentic loop (Groq + tool calls + KB search), saves ticket to H2</div>
+              <div class="code-block">{
+  "query":       "My campaign is not delivering",  // required
+  "advertiserId": "ADV-8821",
+  "campaignId":  "CMP-4491",
+  "lineItemId":  "LI-1234",
+  "creativeId":  "CRE-5678",
+  "dealId":      "DEAL-7723",
+  "pixelId":     "PIX-3301",
+  "segmentId":   "SEG-9012",
+  "accountTier": "ENTERPRISE"
+}</div>
+            </div>
+            <button class="btn try-btn" onclick="showPage('query')">Try it</button>
+          </div>
+        </div>
+
+        <div class="api-section">
+          <h3>Ticket Management</h3>
+
+          <div class="api-endpoint">
+            <span class="method-badge method-GET">GET</span>
+            <div>
+              <div class="endpoint-path">/api/v1/support/tickets</div>
+              <div class="endpoint-desc">Get all tickets stored in H2 database</div>
+            </div>
+            <button class="btn try-btn" onclick="tryGetAllTickets()">Try it</button>
+          </div>
+
+          <div class="api-endpoint">
+            <span class="method-badge method-GET">GET</span>
+            <div>
+              <div class="endpoint-path">/api/v1/support/tickets/{ticketId}</div>
+              <div class="endpoint-desc">Get a specific ticket by ID</div>
+            </div>
+          </div>
+
+          <div class="api-endpoint">
+            <span class="method-badge method-GET">GET</span>
+            <div>
+              <div class="endpoint-path">/api/v1/support/health-check</div>
+              <div class="endpoint-desc">Simple health check endpoint</div>
+            </div>
+            <button class="btn try-btn" onclick="tryHealthCheck()">Try it</button>
+          </div>
+        </div>
+
+        <div class="api-section">
+          <h3>Monitoring</h3>
+
+          <div class="api-endpoint">
+            <span class="method-badge method-GET">GET</span>
+            <div>
+              <div class="endpoint-path">/actuator/health</div>
+              <div class="endpoint-desc">Spring Boot health indicator — DB, disk space</div>
+            </div>
+            <button class="btn try-btn" onclick="tryActuator()">Try it</button>
+          </div>
+
+          <div class="api-endpoint">
+            <span class="method-badge method-GET">GET</span>
+            <div>
+              <div class="endpoint-path">/actuator/metrics</div>
+              <div class="endpoint-desc">JVM metrics — heap, threads, HTTP request counts</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="api-section">
+          <h3>Response Format</h3>
+          <div class="code-block">{
+  "ticketId":  "b8c453c0-19ed-4c1f-846f-7f6fe3990cdf",
+  "answer":    "Your campaign CMP-4491 has 4 issues: ...",
+  "toolsUsed": ["getCampaignStatus", "getPacingSettings", "getHourlySpendCurve"],
+  "status":    "RESOLVED_BY_AGENT"   // or "ESCALATED"
+}</div>
+        </div>
+
+        <div class="api-section">
+          <h3>Campaign Test Scenarios</h3>
+          <div class="code-block">// CMP-4491 → PAUSED + budget $0 + bid < floor + audience 0  (4 issues)
+// CMP-4492 → ACTIVE + healthy                             (no issues)
+// CMP-4493 → ACTIVE + bid below floor only               (1 issue)</div>
+        </div>
+
+        <!-- Live response area -->
+        <div id="api-response" style="display:none">
+          <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px">Response</div>
+          <div class="code-block" id="api-response-body" style="max-height:300px;overflow-y:auto"></div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ── Ticket Modal ── -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Ticket Details</h3>
+      <span class="modal-close" onclick="document.getElementById('modal').classList.remove('open')">✕</span>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+const SERVICE_URL = 'https://adtech-support-poc-157023108617.us-central1.run.app';
+
+document.getElementById('service-url-display').textContent = SERVICE_URL.replace('https://','');
+document.getElementById('api-url-display').textContent = SERVICE_URL;
+
+// ── Navigation ────────────────────────────────────────────────────────────────
+const PAGE_TITLES = {
+  query:    'New Support Query',
+  tickets:  'All Tickets',
+  database: 'H2 Database',
+  api:      'API Reference'
+};
+
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item')[['query','tickets','database','api'].indexOf(name)]
+    ?.classList.add('active');
+  document.getElementById('page-title').textContent = PAGE_TITLES[name];
+  if (name === 'tickets' || name === 'database') loadTickets();
+}
+
+// ── Quick scenarios ───────────────────────────────────────────────────────────
+const SCENARIOS = {
+  'campaign-bad':  { query: 'My campaign is not delivering any impressions, please help diagnose', campaignId: 'CMP-4491', advertiserId: 'ADV-8821', accountTier: 'ENTERPRISE' },
+  'campaign-good': { query: 'Why is my campaign not delivering impressions?', campaignId: 'CMP-4492', advertiserId: 'ADV-8821' },
+  'bid-floor':     { query: 'Campaign is active but getting zero impressions', campaignId: 'CMP-4493', advertiserId: 'ADV-8821' },
+  'pmp-deal':      { query: 'My PMP deal is receiving zero bid requests from the SSP', dealId: 'DEAL-7723', advertiserId: 'ADV-8821' },
+  'pixel':         { query: 'Conversion pixel is firing but no conversions showing in reports', pixelId: 'PIX-3301', campaignId: 'CMP-4492', advertiserId: 'ADV-8821' },
+};
+
+function fillScenario(key) {
+  const s = SCENARIOS[key];
+
+  // Clear all fields first
+  ['query','advertiserId','campaignId','lineItemId','creativeId','dealId','pixelId','segmentId'].forEach(f => {
+    const el = document.getElementById('q-' + f);
+    if (el) el.value = '';
+  });
+  document.getElementById('q-accountTier').value = '';
+
+  // Fill with scenario values
+  ['query','advertiserId','campaignId','lineItemId','creativeId','dealId','pixelId','segmentId'].forEach(f => {
+    const el = document.getElementById('q-' + f);
+    if (el && s[f]) el.value = s[f];
+  });
+  if (s.accountTier) document.getElementById('q-accountTier').value = s.accountTier;
+
+  // Auto-submit after a short delay so user sees fields fill
+  setTimeout(() => submitQuery(), 300);
+}
+
+// ── Submit query ──────────────────────────────────────────────────────────────
+async function submitQuery() {
+  const query = document.getElementById('q-query').value.trim();
+  if (!query) { alert('Please enter a support query'); return; }
+
+  const body = { query };
+  ['advertiserId','campaignId','lineItemId','creativeId','dealId','pixelId','segmentId'].forEach(f => {
+    const v = document.getElementById('q-' + f).value.trim();
+    if (v) body[f] = v;
+  });
+  const tier = document.getElementById('q-accountTier').value;
+  if (tier) body.accountTier = tier;
+
+  const btn = document.getElementById('submit-btn');
+  const box = document.getElementById('response-box');
+  btn.disabled = true;
+  btn.textContent = '⏳ Processing...';
+  box.classList.add('visible');
+  document.getElementById('resp-content').innerHTML =
+    `<div class="loading"><div class="spinner"></div>AI agent is analyzing — calling tools in parallel...</div>`;
+  document.getElementById('resp-status-badge').className = 'status-badge';
+  document.getElementById('resp-status-badge').textContent = '';
+  document.getElementById('resp-ticket-id').textContent = '';
+
+  try {
+    const res = await fetch(`${SERVICE_URL}/api/v1/support/query`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+
+    const tools = Array.isArray(data.toolsUsed)
+      ? data.toolsUsed
+      : (data.toolsUsed || '').split(',').filter(Boolean);
+
+    document.getElementById('resp-ticket-id').textContent = `TKT: ${data.ticketId?.slice(0,8)}...`;
+    const badge = document.getElementById('resp-status-badge');
+    badge.textContent = data.status === 'RESOLVED_BY_AGENT' ? '✓ Resolved' : '⚠ Escalated';
+    badge.className = `status-badge status-${data.status}`;
+
+    document.getElementById('resp-content').innerHTML = `
+      <div class="answer-text">${escHtml(data.answer || 'No answer returned')}</div>
+      <div class="tools-row">
+        <span style="font-size:11px;color:var(--text3);margin-right:4px">Tools used:</span>
+        ${tools.map(t => `<span class="tool-chip">${t}</span>`).join('')}
+      </div>`;
+
+    loadStats();
+  } catch(e) {
+    document.getElementById('resp-content').innerHTML =
+      `<div style="color:var(--red);font-size:13px">Error: ${e.message}</div>`;
+  }
+
+  btn.disabled = false;
+  btn.textContent = '▶ Submit to AI Agent';
+}
+
+// ── Load tickets ──────────────────────────────────────────────────────────────
+let allTickets = [];
+
+async function loadTickets() {
+  try {
+    const res = await fetch(`${SERVICE_URL}/api/v1/support/tickets`);
+    allTickets = await res.json();
+    renderTickets(allTickets);
+    renderDbTable(allTickets);
+    loadStats();
+  } catch(e) {
+    console.error('Failed to load tickets:', e);
+  }
+}
+
+function renderTickets(tickets) {
+  const tbody = document.getElementById('tickets-tbody');
+  const empty = document.getElementById('empty-state');
+  document.getElementById('ticket-count').textContent = `${tickets.length} ticket${tickets.length !== 1 ? 's' : ''}`;
+
+  if (!tickets.length) {
+    tbody.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = tickets.map(t => {
+    const tools = (t.toolsUsed || '').split(',').filter(Boolean);
+    const ts = t.createdAt ? new Date(t.createdAt).toLocaleString() : '—';
+    return `
+      <tr onclick="openModal(${JSON.stringify(JSON.stringify(t))})">
+        <td class="ts">${t.id.slice(0,8)}...</td>
+        <td class="ticket-query"><p title="${escHtml(t.query)}">${escHtml(t.query)}</p></td>
+        <td class="ticket-answer"><p title="${escHtml(t.agentAnswer||'')}">${escHtml((t.agentAnswer||'').slice(0,120))}${(t.agentAnswer||'').length > 120 ? '…' : ''}</p></td>
+        <td><div class="tools-mini">${tools.slice(0,3).map(tool => `<span class="tool-mini">${tool}</span>`).join('')}${tools.length > 3 ? `<span class="tool-mini">+${tools.length-3}</span>` : ''}</div></td>
+        <td><span class="status-badge status-${t.status}">${t.status === 'RESOLVED_BY_AGENT' ? '✓ Resolved' : t.status === 'ESCALATED' ? '⚠ Escalated' : t.status}</span></td>
+        <td class="ts">${ts}</td>
+      </tr>`;
+  }).join('');
+}
+
+function renderDbTable(tickets) {
+  const tbody = document.getElementById('db-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = tickets.map(t => `
+    <tr>
+      <td class="ts" style="font-size:10px">${t.id}</td>
+      <td><span style="font-size:12px;color:var(--text)">${escHtml((t.query||'').slice(0,60))}${(t.query||'').length>60?'…':''}</span></td>
+      <td class="ts">${t.advertiserId || '—'}</td>
+      <td><div class="tools-mini">${(t.toolsUsed||'').split(',').filter(Boolean).map(x=>`<span class="tool-mini">${x}</span>`).join('')}</div></td>
+      <td><span class="status-badge status-${t.status}">${t.status}</span></td>
+      <td class="ts">${t.createdAt ? new Date(t.createdAt).toLocaleString() : '—'}</td>
+    </tr>`).join('');
+}
+
+function filterTickets() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const s = document.getElementById('status-filter').value;
+  const filtered = allTickets.filter(t =>
+    (!q || (t.query||'').toLowerCase().includes(q) || (t.agentAnswer||'').toLowerCase().includes(q)) &&
+    (!s || t.status === s)
+  );
+  renderTickets(filtered);
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+function loadStats() {
+  const total    = allTickets.length;
+  const resolved = allTickets.filter(t => t.status === 'RESOLVED_BY_AGENT').length;
+  const escalated= allTickets.filter(t => t.status === 'ESCALATED').length;
+  document.getElementById('stat-total').textContent     = total;
+  document.getElementById('stat-resolved').textContent  = resolved;
+  document.getElementById('stat-escalated').textContent = escalated;
+
+  // DB info cards
+  const dbInfo = document.getElementById('db-info');
+  if (dbInfo) {
+    dbInfo.innerHTML = [
+      { label: 'Total Tickets',   value: total,       sub: 'rows in support_tickets', color: 'var(--blue)' },
+      { label: 'Resolved',        value: resolved,    sub: 'RESOLVED_BY_AGENT',        color: 'var(--green)' },
+      { label: 'Escalated',       value: escalated,   sub: 'needs human review',        color: 'var(--amber)' },
+      { label: 'DB Engine',       value: 'H2',        sub: 'in-memory · lost on restart', color: 'var(--text2)' },
+    ].map(c => `
+      <div class="db-card">
+        <div class="db-card-label">${c.label}</div>
+        <div class="db-card-value" style="color:${c.color}">${c.value}</div>
+        <div class="db-card-sub">${c.sub}</div>
+      </div>`).join('');
+  }
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function openModal(jsonStr) {
+  const t = JSON.parse(jsonStr);
+  const tools = (t.toolsUsed || '').split(',').filter(Boolean);
+  document.getElementById('modal-body').innerHTML = `
+    <div class="modal-field">
+      <div class="modal-field-label">Ticket ID</div>
+      <div class="modal-field-value mono">${t.id}</div>
+    </div>
+    <div class="modal-field">
+      <div class="modal-field-label">Status</div>
+      <span class="status-badge status-${t.status}">${t.status}</span>
+    </div>
+    <div class="modal-field">
+      <div class="modal-field-label">Query</div>
+      <div class="modal-field-value">${escHtml(t.query)}</div>
+    </div>
+    ${t.advertiserId ? `<div class="modal-field"><div class="modal-field-label">Advertiser ID</div><div class="modal-field-value mono">${t.advertiserId}</div></div>` : ''}
+    <div class="modal-field">
+      <div class="modal-field-label">Tools Used (${tools.length})</div>
+      <div class="tools-row" style="margin-top:4px">${tools.map(x=>`<span class="tool-chip">${x}</span>`).join('')}</div>
+    </div>
+    <div class="modal-field">
+      <div class="modal-field-label">Agent Answer</div>
+      <div class="modal-answer">${escHtml(t.agentAnswer || 'No answer')}</div>
+    </div>
+    <div class="modal-field">
+      <div class="modal-field-label">Created At</div>
+      <div class="modal-field-value mono">${t.createdAt ? new Date(t.createdAt).toLocaleString() : '—'}</div>
+    </div>`;
+  document.getElementById('modal').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal')) {
+    document.getElementById('modal').classList.remove('open');
+  }
+}
+
+// ── API Try buttons ───────────────────────────────────────────────────────────
+async function tryGetAllTickets() {
+  showApiResponse('Loading...');
+  const res  = await fetch(`${SERVICE_URL}/api/v1/support/tickets`);
+  const data = await res.json();
+  showApiResponse(JSON.stringify(data, null, 2));
+}
+
+async function tryHealthCheck() {
+  showApiResponse('Loading...');
+  const res  = await fetch(`${SERVICE_URL}/api/v1/support/health-check`);
+  const text = await res.text();
+  showApiResponse(text);
+}
+
+async function tryActuator() {
+  showApiResponse('Loading...');
+  const res  = await fetch(`${SERVICE_URL}/actuator/health`);
+  const data = await res.json();
+  showApiResponse(JSON.stringify(data, null, 2));
+}
+
+function showApiResponse(text) {
+  const box = document.getElementById('api-response');
+  box.style.display = 'block';
+  document.getElementById('api-response-body').textContent = text;
+  box.scrollIntoView({ behavior: 'smooth' });
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadTickets();
+setInterval(loadTickets, 30000); // auto-refresh every 30s
+</script>
+</body>
+</html>

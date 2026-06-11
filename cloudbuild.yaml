@@ -1,0 +1,28 @@
+steps:
+  # Step 1 — Maven compile + package on Cloud Build server (Java 21)
+  - name: 'maven:3.9-eclipse-temurin-21'
+    entrypoint: mvn
+    args: ['clean', 'package', '-DskipTests']
+
+  # Step 2 — Build Docker image
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/adtech-support-poc:latest'
+      - '-t'
+      - 'gcr.io/$PROJECT_ID/adtech-support-poc:$BUILD_ID'
+      - '.'
+
+  # Step 3 — Push image to Container Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['push', 'gcr.io/$PROJECT_ID/adtech-support-poc:latest']
+
+images:
+  - 'gcr.io/$PROJECT_ID/adtech-support-poc:latest'
+
+options:
+  machineType: 'E2_HIGHCPU_8'
+  logging: CLOUD_LOGGING_ONLY
+
+timeout: '1200s'

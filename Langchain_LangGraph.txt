@@ -1,0 +1,297 @@
+ LangChain + LangGraph — How They Relate to AI Agents
+
+  ---
+  The Big Picture
+
+  ┌─────────────────────────────────────────────────────────────────┐
+  │                    AI AGENT ECOSYSTEM                           │
+  │                                                                 │
+  │  LangChain  ──  building blocks (tools, LLMs, memory, chains)  │
+  │  LangGraph  ──  orchestration layer (state machine / DAG)       │
+  │                                                                 │
+  │  Relationship:  LangGraph IS built ON TOP of LangChain         │
+  │  LangGraph uses LangChain components as its nodes              │
+  └─────────────────────────────────────────────────────────────────┘
+
+  ---
+  1. LangChain — The Toolkit
+
+  LangChain provides reusable components for AI apps:
+
+  LangChain Components
+  ├── LLMs / Chat Models     — OpenAI, Gemini, Groq, Anthropic wrappers
+  ├── Tools                  — functions the LLM can call
+  ├── Prompt Templates       — structured prompts with variables
+  ├── Memory                 — conversation history (short/long term)
+  ├── Document Loaders       — PDF, GCS, web, DB ingestion
+  ├── Text Splitters         — chunking strategies
+  ├── Embeddings             — text-embedding-004, OpenAI, etc.
+  ├── Vector Stores          — Vertex AI, Pinecone, ChromaDB
+  ├── Chains                 — linear pipelines: input → LLM → output
+  └── Agents (legacy)        — ReAct loop (now superseded by LangGraph)
+
+  LangChain alone = good for linear flows:
+  User Input → Prompt Template → LLM → Output Parser → Response
+  
+  Problem: Real agent workflows are NOT linear. They loop, branch, have parallel paths, need human-in-the-loop pauses. LangChain's original Agent class couldn't handle this well — that's why LangGraph was
+  created.
+
+  ---
+  2. LangGraph — The Orchestrator
+  
+  LangGraph models your agent as a state machine — a graph of nodes and edges where:
+
+  Node  = a function that reads state, does work, writes back to state
+  Edge  = a transition (can be conditional)
+  State = shared dict passed through the entire graph
+
+  ┌─────────────────────────────────────────────────────────────┐
+  │  LANGGRAPH MENTAL MODEL                                     │
+  │                                                             │
+  │  START                                                      │
+  │    │                                                        │
+  │    ▼                                                        │
+  │  [call_llm] ──── has tool calls? ──── YES ──► [run_tools]  │
+  │       ▲                                            │        │
+  │       │                  NO                        │        │
+  │       │                  │                         │        │
+  │       │                  ▼                         │        │
+  │       └────────────────────────────────────────────┘        │
+  │                          │                                  │
+  │                        [END]                                │
+  └─────────────────────────────────────────────────────────────┘
+
+  This is exactly your AgentOrchestrator.java while loop — just expressed as a graph.
+
+  ---
+  3. How Your Existing Code Maps to LangGraph Concepts
+
+  Your AgentOrchestrator.java          LangGraph equivalent
+  ──────────────────────────────────   ──────────────────────────────────
+  List<Content> history               State object (MessagesState)
+  while(toolCallRound < maxToolCalls) graph.compile() + conditional edges
+  groqClient.generate(history, tools) call_model node
+  hasFunctionCalls(response)          should_continue() conditional edge
+  executeTool() parallel              ToolNode (parallel execution built-in)
+  history.add(toolResultMessage())    state["messages"].append()
+  return AgentResponse(answer, ...)   END node
+
+  ---
+  4. LangGraph Agent — The Core Pattern (Python)
+
+  from langgraph.graph import StateGraph, MessagesState, END
+  from langgraph.prebuilt import ToolNode
+  from langchain_google_vertexai import ChatVertexAI
+  from langchain_core.tools import tool
+
+  # --- 1. Define tools (same as your 23 FunctionDeclarations) ---
+
+  @tool
+  def get_campaign_status(campaign_id: str) -> dict:
+      """Fetch live status of a campaign."""
+      # calls adtech-mcp-server POST /mcp/tools/getCampaignStatus
+      return requests.post(f"{MCP_SERVER_URL}/mcp/tools/getCampaignStatus",
+                           json={"campaignId": campaign_id}).json()
+
+  @tool
+  def get_hourly_spend_curve(campaign_id: str, days: int = 3) -> dict:
+      """Returns hourly spend breakdown."""
+      return requests.post(f"{MCP_SERVER_URL}/mcp/tools/getHourlySpendCurve",
+                           json={"campaignId": campaign_id, "days": days}).json()
+
+  tools = [get_campaign_status, get_hourly_spend_curve]  # ... all 23
+
+  # --- 2. LLM bound to tools ---
+
+  llm = ChatVertexAI(model="gemini-2.0-flash-001")
+  llm_with_tools = llm.bind_tools(tools)   # LangChain wires tool schemas automatically
+
+  # --- 3. Define nodes ---
+
+  def call_model(state: MessagesState):
+      """Node: call the LLM with current message history."""
+      response = llm_with_tools.invoke(state["messages"])
+      return {"messages": [response]}   # appended to state
+
+  def should_continue(state: MessagesState):
+      """Edge: decide whether to call tools or end."""
+      last = state["messages"][-1]
+      if last.tool_calls:
+          return "tools"   # go to ToolNode
+      return END           # exit
+
+  tool_node = ToolNode(tools)   # handles parallel execution automatically
+
+  # --- 4. Build the graph ---
+  
+  graph = StateGraph(MessagesState)
+
+  graph.add_node("agent",  call_model)
+  graph.add_node("tools",  tool_node)
+
+  graph.set_entry_point("agent")
+
+  graph.add_conditional_edges(
+      "agent",
+      should_continue,
+      {"tools": "tools", END: END})
+
+  graph.add_edge("tools", "agent")   # after tools run, go back to agent
+
+  app = graph.compile()
+  
+  # --- 5. Invoke ---
+
+  result = app.invoke({
+      "messages": [
+          ("system", "You are an expert AdTech support agent."),
+          ("human",  "My campaign CMP-4491 is not delivering")
+      ]
+  })
+  print(result["messages"][-1].content)
+
+  ---
+  5. LangGraph Advanced Patterns for Your AdTech System
+  
+  Human-in-the-Loop (interrupt before escalation)
+
+  from langgraph.checkpoint.memory import MemorySaver
+
+  def should_escalate(state: MessagesState):
+      last = state["messages"][-1]
+      if "escalate" in last.content.lower():
+          return "human_review"   # pause here — wait for human approval
+      if last.tool_calls:
+          return "tools"
+      return END
+
+  graph.add_conditional_edges("agent", should_escalate, {
+      "tools":        "tools",
+      "human_review": "human_review",   # interrupt node
+      END:            END
+  })
+
+  # Compile with checkpointer — saves state between interruptions
+  checkpointer = MemorySaver()
+  app = graph.compile(
+      checkpointer=checkpointer,
+      interrupt_before=["human_review"])   # pause before this node
+
+  # First run — pauses at human_review
+  config = {"configurable": {"thread_id": "ticket-001"}}
+  app.invoke({"messages": [("human", "..complex query..")]}), config)
+
+  # Human approves — resume
+  app.invoke(None, config)   # passes None to resume from checkpoint
+
+  Multi-Agent (Supervisor Pattern)
+
+  # For your system: supervisor routes between specialist agents
+  #
+  #  Supervisor
+  #    ├── CampaignAgent     (tools: getCampaignStatus, getPacingSettings...)
+  #    ├── CreativeAgent     (tools: getCreativeStatus, getCreativeAsset...)
+  #    └── FraudAgent        (tools: getClickLog, getIVTReport...)
+
+  from langgraph.graph import StateGraph
+  from langchain_core.messages import HumanMessage
+  
+  def supervisor(state):
+      """Routes to the right specialist based on query."""
+      route = supervisor_llm.invoke(state["messages"])
+      return {"next": route.content}   # "campaign" | "creative" | "fraud"
+
+  graph.add_node("supervisor",    supervisor)
+  graph.add_node("campaign_agent", campaign_subgraph)
+  graph.add_node("creative_agent", creative_subgraph)
+  graph.add_node("fraud_agent",    fraud_subgraph)
+
+  graph.add_conditional_edges("supervisor", lambda s: s["next"], {
+      "campaign": "campaign_agent",
+      "creative": "creative_agent",
+      "fraud":    "fraud_agent"
+  })
+
+  Persistent Memory (long-term across sessions)
+
+  from langgraph.checkpoint.postgres import PostgresSaver
+
+  # Instead of H2 in-memory (which you have now):
+  checkpointer = PostgresSaver.from_conn_string(
+      "postgresql://user:pass@host/db")
+
+  app = graph.compile(checkpointer=checkpointer)
+
+  # Each thread_id = one ticket/session — state persists across HTTP requests
+  config = {"configurable": {"thread_id": ticket_id}}
+  result = app.invoke({"messages": [("human", query)]}, config)
+
+  ---
+  6. LangChain vs LangGraph vs Your Custom Code
+  
+                     Your AgentOrchestrator    LangChain (Chains)    LangGraph
+  ─────────────────────────────────────────────────────────────────────────────
+  Control flow       while loop in Java        linear pipeline       state graph
+  Parallel tools     @Async + CompletableFuture not native           ToolNode (built-in)
+  Branching          if/else                   not supported         conditional edges
+  State management   List<Content> history     in-memory only        checkpointed (DB)
+  Human-in-the-loop  no                        no                    interrupt_before
+  Multi-agent        no                        no                    supervisor pattern
+  Streaming          no                        partial               built-in
+  Observability      MDC + Micrometer          LangSmith             LangSmith native
+  Language           Java                      Python/JS             Python/JS
+
+  ---
+  7. LangSmith — Observability for LangChain/LangGraph
+  
+  LangSmith is to LangChain/LangGraph what Langfuse is to your current system:
+
+  Every agent run is traced automatically:
+    Run → nodes → tool calls → LLM calls → token counts → latency → errors
+
+  Dashboard shows:
+    - Which tools were called, in what order
+    - LLM input/output at each step
+    - Total tokens per run
+    - Failure rates per node
+
+  Enable with one env var:
+    LANGCHAIN_TRACING_V2=true
+    LANGCHAIN_API_KEY=ls__...
+    LANGCHAIN_PROJECT=adtech-support
+
+  ---
+  8. When to Use What
+
+  Use your current custom AgentOrchestrator.java when:
+    - Team is Java-first
+    - Simple ReAct loop, no branching needed
+    - No human-in-the-loop requirement
+    - You want no Python dependency
+
+  Use LangGraph when:
+    - Complex multi-path workflows (escalation, routing, approval)
+    - Human-in-the-loop is required
+    - Multi-agent coordination (supervisor + specialists)
+    - You need persistent state across sessions (checkpointing)
+    - You want LangSmith observability for free
+
+  Use LangChain alone (without LangGraph) when:
+    - Simple document Q&A (RAG without tool calling)
+    - One-shot LLM calls with structured output
+    - Prototyping / POC in Python quickly
+
+  ---
+  9. Relating It to Your Codebase
+  
+  Your existing architecture already implements the ReAct pattern manually — the same loop LangGraph formalizes. If you wanted to migrate:
+
+  adtech-mcp-client (Java)          LangGraph equivalent
+  ──────────────────────────────    ──────────────────────────────────────
+  AgentOrchestrator.java         →  graph with call_model + ToolNode nodes
+  McpServerClient.executeTool()  →  @tool functions that POST to mcp-server
+  GroqClient / GeminiClient      →  ChatVertexAI / ChatGroq
+  TicketService (H2)             →  PostgresSaver checkpointer
+  SupportController              →  FastAPI / Flask endpoint invoking app.invoke()
+
+  The MCP server stays unchanged — LangGraph tools just call it via HTTP the same way McpServerClient.java does now.

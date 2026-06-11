@@ -1,0 +1,101 @@
+
+
+
+URL="https://adtech-support-poc-157023108617.us-central1.run.app"
+
+# Test 2 — Healthy campaign
+curl -s -X POST "$URL/api/v1/support/query" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"Why is my campaign not delivering?","campaignId":"CMP-4492"}' \
+  | python3 -m json.tool
+  
+  
+ User query → "My campaign is not delivering"
+  │
+  ├── getCampaignStatus(CMP-4491)
+  │     → PAUSED, budget=$0, bid=$0.95 < floor=$1.20, audience=0
+  │
+  ├── getPacingSettings(CMP-4491)
+  │     → ASAP pacing mode
+  │
+  ├── getCreativeStatus
+  │     → DISAPPROVED, POLICY_VIOLATION
+  │
+  └── getSegmentStatus
+        → FAILED, INVALID_HASH_FORMAT
+
+Final answer: 4 root causes + fix steps 
+
+# Test 3 — Bid below floor only
+curl -s -X POST "$URL/api/v1/support/query" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"Campaign active but zero impressions","campaignId":"CMP-4493"}' \
+  | python3 -m json.tool
+
+# Test 4 — PMP deal zero bids
+curl -s -X POST "$URL/api/v1/support/query" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"PMP deal getting zero bid requests","dealId":"DEAL-7723"}' \
+  | python3 -m json.tool
+
+# Test 5 — Pixel attribution
+curl -s -X POST "$URL/api/v1/support/query" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"Pixel fires but no conversions attributed","pixelId":"PIX-3301"}' \
+  | python3 -m json.tool
+  
+  
+  
+  
+  
+  Your Mac (gcloud CLI)
+       │
+       ├── gcloud builds submit ──→ Cloud Build (compiles JAR + Docker)
+       │                                  │
+       │                                  └──→ Container Registry (stores image)
+       │
+       └── gcloud run deploy ────→ Cloud Run (runs Spring Boot app)
+                                        │
+                     ┌──────────────────┼──────────────────┐
+                     │                  │                   │
+              Groq API            Vertex AI Search      H2 Database
+           (Llama 3.3/3.1)        (adtech-kb)         (in-memory)
+           function calling       10 KB docs           ticket storage
+                     │
+              Cloud Logging
+           (all request logs)
+           
+           
+           
+           
+  GCP Services Used
+1. Cloud Run
+What: Hosts the Spring Boot application
+Plan: Managed (serverless)
+Config: min-instances=0, max-instances=2, 1Gi RAM, 1 CPU
+Cost: $0 when idle (scales to zero)
+2. Cloud Build
+What: Compiles Java code + builds Docker image on GCP (no local Java/Docker needed)
+Config: maven:3.9-eclipse-temurin-21 builder
+Free tier: 120 min/day — each build takes ~3 min
+3. Vertex AI Search (Discovery Engine)
+What: Knowledge base RAG — stores and searches 10 support documents
+Datastore ID: adtech-kb
+What it does automatically: Chunking → Embedding (text-embedding-004) → ScaNN vector index
+Called by: KnowledgeBaseClient.java → searchKnowledgeBase tool
+4. Cloud Storage (GCS)
+What: Holds the 10 KB JSON documents before Vertex AI Search imports them
+Bucket: gs://adtech-support-poc-kb-docs
+Size: ~50KB total
+Cost: ~$0.001/month
+5. Container Registry (GCR)
+What: Stores the Docker image built by Cloud Build
+Image: gcr.io/adtech-support-poc/adtech-support-poc:latest
+Used by: Cloud Run pulls image from here on deploy
+6. Cloud Logging
+What: Stores all application logs from Cloud Run
+Access: gcloud beta run services logs tail adtech-support-poc --region us-central1
+7. IAM (Identity & Access Management)
+What: Controls permissions
+Service account: 157023108617-compute@developer.gserviceaccount.com
+Role: roles/editor — allows Cloud Run to call Vertex AI Search

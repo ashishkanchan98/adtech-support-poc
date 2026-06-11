@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AdTech Support Agent — Conversation Notes</title>
+<style>
+  :root{
+    --bg:#0f1117;--bg2:#181c25;--bg3:#1e2330;
+    --border:#2a2f3d;--border2:#353b4d;
+    --text:#e2e6f0;--text2:#9aa3b8;--text3:#5f6880;
+    --green:#1db87a;--green-dim:#0d4f33;
+    --purple:#7f77dd;--purple-dim:#2e2a5e;
+    --amber:#d4820f;--amber-dim:#3d2500;
+    --red:#e05252;--red-dim:#3d1414;
+    --blue:#4a9eff;--blue-dim:#0d2d52;
+    --mono:'JetBrains Mono','Fira Code',monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);display:flex;min-height:100vh}
+
+  /* Sidebar */
+  nav{width:260px;flex-shrink:0;background:var(--bg2);border-right:1px solid var(--border);
+      position:fixed;top:0;left:0;bottom:0;overflow-y:auto;z-index:10}
+  .nav-header{padding:20px 18px 14px;border-bottom:1px solid var(--border)}
+  .nav-header h1{font-size:13px;font-weight:700;color:var(--text);letter-spacing:.02em}
+  .nav-header p{font-size:11px;color:var(--text3);margin-top:3px}
+  .nav-section{padding:8px 0;border-bottom:1px solid var(--border)}
+  .nav-section-label{font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--text3);padding:6px 18px 4px}
+  nav a{display:flex;align-items:center;gap:8px;padding:6px 18px;text-decoration:none;
+    font-size:12px;color:var(--text2);transition:background .1s;border-left:2px solid transparent}
+  nav a:hover{background:var(--bg3);color:var(--text)}
+  nav a.active{background:var(--purple-dim);color:var(--purple);border-left-color:var(--purple)}
+  .nav-num{width:18px;height:18px;border-radius:50%;background:var(--bg3);border:1px solid var(--border2);
+    display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;
+    color:var(--text3);flex-shrink:0}
+
+  /* Main */
+  main{margin-left:260px;flex:1;padding:40px 48px;max-width:1100px}
+  .page-title{margin-bottom:32px}
+  .page-title h1{font-size:26px;font-weight:700;color:var(--text);margin-bottom:6px}
+  .page-title p{font-size:14px;color:var(--text2)}
+  .meta-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .chip{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:500}
+
+  /* Sections */
+  .section{margin-bottom:48px}
+  .section-header{display:flex;align-items:center;gap:12px;margin-bottom:20px;
+    padding-bottom:12px;border-bottom:1px solid var(--border)}
+  .section-num{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;
+    justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+  .section-header h2{font-size:18px;font-weight:600;color:var(--text)}
+  .section-header p{font-size:13px;color:var(--text2);margin-top:2px}
+
+  /* Cards */
+  .card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:16px}
+  .card{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px}
+  .card h4{font-size:12px;font-weight:600;color:var(--text);margin-bottom:6px}
+  .card p{font-size:12px;color:var(--text2);line-height:1.5}
+  .card .tag{display:inline-block;font-size:10px;padding:2px 8px;border-radius:10px;margin-bottom:8px;font-weight:500}
+
+  /* Table */
+  .tbl-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:16px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{padding:9px 14px;text-align:left;font-size:10px;font-weight:600;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--text3);background:var(--bg3);border-bottom:1px solid var(--border)}
+  td{padding:9px 14px;border-bottom:1px solid var(--border);color:var(--text2);vertical-align:top;line-height:1.5}
+  tr:last-child td{border-bottom:none}
+  td:first-child{color:var(--text);font-weight:500}
+  .ok{color:var(--green)!important}
+  .warn{color:var(--amber)!important}
+  .bad{color:var(--red)!important}
+  .purple{color:var(--purple)!important}
+  .blue{color:var(--blue)!important}
+
+  /* Code */
+  .code-wrap{position:relative;margin-bottom:16px}
+  .code-lang{position:absolute;top:8px;right:10px;font-size:10px;color:var(--text3);font-family:var(--sans)}
+  pre{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:14px 16px;
+    font-family:var(--mono);font-size:12px;line-height:1.7;color:var(--text);overflow-x:auto;white-space:pre}
+  .c-g{color:var(--text3)}
+  .c-p{color:var(--purple)}
+  .c-t{color:var(--green)}
+  .c-a{color:var(--amber)}
+  .c-b{color:var(--blue)}
+  .c-r{color:var(--red)}
+
+  /* Callouts */
+  .callout{border-radius:8px;padding:12px 14px;font-size:13px;line-height:1.6;
+    margin-bottom:16px;display:flex;gap:10px}
+  .callout-icon{flex-shrink:0;font-size:15px}
+  .callout.info{background:var(--blue-dim);border-left:3px solid var(--blue);color:#a8ccf5}
+  .callout.warn{background:var(--amber-dim);border-left:3px solid var(--amber);color:#e5b46a}
+  .callout.success{background:var(--green-dim);border-left:3px solid var(--green);color:#6dd4a8}
+  .callout.danger{background:var(--red-dim);border-left:3px solid var(--red);color:#e89494}
+
+  /* Flow diagram */
+  .flow-diagram{background:var(--bg2);border:1px solid var(--border);border-radius:8px;
+    padding:20px 24px;font-family:var(--mono);font-size:12px;line-height:2;
+    color:var(--text2);overflow-x:auto;white-space:pre;margin-bottom:16px}
+  .flow-mac{color:var(--amber)}
+  .flow-gcp{color:var(--green)}
+  .flow-arrow{color:var(--purple)}
+
+  /* Step list */
+  .step-list{display:flex;flex-direction:column;gap:12px;margin-bottom:16px}
+  .step-item{display:flex;gap:12px;align-items:flex-start}
+  .step-badge{width:24px;height:24px;border-radius:6px;display:flex;align-items:center;
+    justify-content:center;font-size:11px;font-weight:700;flex-shrink:0;margin-top:1px}
+  .step-content h4{font-size:13px;font-weight:600;color:var(--text);margin-bottom:3px}
+  .step-content p{font-size:12px;color:var(--text2);line-height:1.5}
+
+  /* KV rows */
+  .kv{background:var(--bg2);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:16px}
+  .kv-row{display:flex;justify-content:space-between;align-items:flex-start;
+    padding:9px 14px;border-bottom:1px solid var(--border);font-size:13px;gap:16px}
+  .kv-row:last-child{border-bottom:none}
+  .kv-key{color:var(--text2);flex-shrink:0}
+  .kv-val{font-family:var(--mono);font-size:12px;color:var(--text);text-align:right}
+
+  /* Findings */
+  .findings{background:var(--bg2);border-left:3px solid var(--green);
+    border-radius:0 8px 8px 0;padding:14px 16px;margin-bottom:16px}
+  .finding{display:flex;gap:9px;align-items:flex-start;margin-bottom:8px}
+  .finding:last-child{margin-bottom:0}
+  .finding-num{background:var(--purple);color:#fff;font-size:10px;font-weight:600;
+    padding:1px 6px;border-radius:8px;flex-shrink:0;margin-top:2px}
+  .finding-text{font-size:13px;color:var(--text);line-height:1.5}
+
+  /* Two column */
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  @media(max-width:800px){.two-col{grid-template-columns:1fr}}
+
+  /* Label */
+  .label{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--text3);margin-bottom:8px;margin-top:16px}
+  .label:first-child{margin-top:0}
+</style>
+</head>
+<body>
+
+<!-- ── Sidebar ──────────────────────────────────────── -->
+<nav>
+  <div class="nav-header">
+    <h1>AdTech Support Agent</h1>
+    <p>Conversation Notes · 2026-06-06</p>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-label">Architecture</div>
+    <a href="#s1"><span class="nav-num">1</span>Project Context</a>
+    <a href="#s2"><span class="nav-num">2</span>23 Tool Definitions</a>
+    <a href="#s3"><span class="nav-num">3</span>Agentic Loop</a>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-label">Knowledge Base</div>
+    <a href="#s4"><span class="nav-num">4</span>Datastore Seed Process</a>
+    <a href="#s5"><span class="nav-num">5</span>KB Dataset — Quality Rules</a>
+    <a href="#s6"><span class="nav-num">6</span>Source Conversion Scripts</a>
+    <a href="#s9"><span class="nav-num">7</span>10 KB Documents</a>
+    <a href="#s10"><span class="nav-num">8</span>setup-kb.sh</a>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-label">POC Project</div>
+    <a href="#s7"><span class="nav-num">9</span>POC Project Structure</a>
+    <a href="#s8"><span class="nav-num">10</span>CampaignApiClient Mocks</a>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-label">GCP Deployment</div>
+    <a href="#s11"><span class="nav-num">11</span>Full Deploy Steps</a>
+    <a href="#s12"><span class="nav-num">12</span>Mac vs GCP — What Runs Where</a>
+    <a href="#s13"><span class="nav-num">13</span>Connect gcloud to Mac</a>
+    <a href="#s14"><span class="nav-num">14</span>Test Queries</a>
+  </div>
+  <div class="nav-section">
+    <div class="nav-section-label">Cost & Cleanup</div>
+    <a href="#s15"><span class="nav-num">15</span>$300 Free Credit</a>
+    <a href="#s16"><span class="nav-num">16</span>Cleanup &amp; Remove Card</a>
+    <a href="#s17"><span class="nav-num">17</span>POC vs Production</a>
+    <a href="#s18"><span class="nav-num">18</span>Key Files Reference</a>
+  </div>
+</nav>
+
+<!-- ── Main ─────────────────────────────────────────── -->
+<main>
+
+  <div class="page-title">
+    <h1>AdTech Support Agent — Full Conversation Notes</h1>
+    <p>Complete reference from design to GCP deployment of the AdTech AI Support Agent POC</p>
+    <div class="meta-chips">
+      <span class="chip" style="background:var(--purple-dim);color:var(--purple)">Spring Boot 3.2</span>
+      <span class="chip" style="background:var(--green-dim);color:var(--green)">Gemini 1.5 Pro</span>
+      <span class="chip" style="background:var(--blue-dim);color:var(--blue)">Vertex AI Search</span>
+      <span class="chip" style="background:var(--amber-dim);color:var(--amber)">Cloud Run</span>
+      <span class="chip" style="background:var(--bg3);color:var(--text2)">Java 21</span>
+      <span class="chip" style="background:var(--bg3);color:var(--text2)">H2 in-memory (POC)</span>
+    </div>
+  </div>
+
+  <!-- ── 1 ── -->
+  <div class="section" id="s1">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--purple-dim);color:var(--purple)">1</div>
+      <div><h2>Project Context</h2><p>What was shared and what was missing</p></div>
+    </div>
+
+    <div class="label">Original files shared</div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>File</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td>AdTechToolDefinitions.java</td><td>23 tool schemas Gemini can call</td></tr>
+        <tr><td>AgentOrchestrator.java</td><td>Agentic loop — multi-round parallel tool calling</td></tr>
+        <tr><td>VertexAIClient.java</td><td>Vertex AI Gemini 1.5 Pro wrapper</td></tr>
+        <tr><td>ToolExecutor.java</td><td>Routes Gemini function calls to API clients</td></tr>
+        <tr><td>CampaignApiClient.java</td><td>Campaign REST API adapter (WebClient)</td></tr>
+        <tr><td>KnowledgeBaseClient.java</td><td>Vertex AI Search wrapper</td></tr>
+        <tr><td>SupportController.java</td><td>REST controller + TicketService + PubSubProcessor</td></tr>
+        <tr><td>application.yml</td><td>GCP config, system prompt, agent settings</td></tr>
+        <tr><td>schema.sql</td><td>Cloud SQL schema (support_tickets, ticket_tools_used)</td></tr>
+        <tr><td>Dockerfile</td><td>eclipse-temurin:21-jre-alpine</td></tr>
+        <tr><td>setup-gcp.sh</td><td>Full GCP infra provisioning</td></tr>
+        <tr><td>seed-knowledge-base.sh</td><td>Vertex AI Search datastore seeding</td></tr>
+        <tr><td>campaign_query_execution_flow.html</td><td>Interactive step-by-step execution trace</td></tr>
+      </tbody>
+    </table></div>
+
+    <div class="callout danger">
+      <span class="callout-icon">✗</span>
+      <div><strong>Project was NOT compilable as-is.</strong> 9 files were missing: SegmentApiClient, CreativeApiClient, PixelApiClient, BrandSafetyApiClient, DealApiClient, FraudApiClient, ReportingApiClient, SupportAgentApplication.java, AsyncConfig.java. All 9 were created for the POC project.</div>
+    </div>
+  </div>
+
+  <!-- ── 2 ── -->
+  <div class="section" id="s2">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--purple-dim);color:var(--purple)">2</div>
+      <div><h2>AdTechToolDefinitions — 23 Tools</h2><p>Gemini reads these schemas to decide what to call</p></div>
+    </div>
+    <div class="card-grid">
+      <div class="card"><span class="tag" style="background:var(--green-dim);color:var(--green)">Campaign</span><h4>5 tools</h4><p>getCampaignStatus, getFrequencySettings, getHourlySpendCurve, getPacingSettings, getPerformanceMetrics</p></div>
+      <div class="card"><span class="tag" style="background:var(--blue-dim);color:var(--blue)">Audience</span><h4>2 tools</h4><p>getSegmentStatus, getSegmentUploadLog</p></div>
+      <div class="card"><span class="tag" style="background:var(--amber-dim);color:var(--amber)">Creative</span><h4>2 tools</h4><p>getCreativeStatus, getCreativeAsset</p></div>
+      <div class="card"><span class="tag" style="background:var(--purple-dim);color:var(--purple)">Pixel</span><h4>3 tools</h4><p>getPixelFireLog, getAttributionWindowSettings, getConversionMatchRate</p></div>
+      <div class="card"><span class="tag" style="background:var(--green-dim);color:var(--green)">Brand Safety</span><h4>2 tools</h4><p>getBrandSafetySettings, getPlacementReport</p></div>
+      <div class="card"><span class="tag" style="background:var(--red-dim);color:var(--red)">PMP Deals</span><h4>3 tools</h4><p>getDealStatus, getDealBidStream, getSeatMapping</p></div>
+      <div class="card"><span class="tag" style="background:var(--red-dim);color:var(--red)">IVT/Fraud</span><h4>2 tools</h4><p>getClickLog, getIVTReport</p></div>
+      <div class="card"><span class="tag" style="background:var(--blue-dim);color:var(--blue)">Reporting</span><h4>3 tools</h4><p>getDSPImpressionReport, getGAMReport, getDiscrepancyLog</p></div>
+      <div class="card"><span class="tag" style="background:var(--bg3);color:var(--text2)">KB Search</span><h4>1 tool</h4><p>searchKnowledgeBase → Vertex AI Search RAG</p></div>
+    </div>
+  </div>
+
+  <!-- ── 3 ── -->
+  <div class="section" id="s3">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--purple-dim);color:var(--purple)">3</div>
+      <div><h2>AgentOrchestrator — Agentic Loop</h2><p>Multi-round reasoning with parallel tool execution</p></div>
+    </div>
+    <div class="code-wrap"><span class="code-lang">logic</span><pre>LOOP (max 6 rounds — configurable via agent.max-tool-calls):
+
+  1. Build contextual query
+     → inject entity IDs (campaignId, dealId, pixelId) from AgentContext
+
+  2. Send conversation history + 23 tool schemas to Gemini 1.5 Pro
+
+  3. If Gemini returns function_calls:
+       → Execute ALL in PARALLEL via @Async CompletableFuture
+       → Append Gemini tool-call message to history
+       → Append all tool results to history
+       → Continue loop
+
+  4. If Gemini returns text:
+       → Return AgentResponse(answer, toolsUsed, toolRounds)
+       → EXIT LOOP
+
+  5. If max rounds hit:
+       → Ask Gemini to summarise what it knows
+       → Return best-effort answer</pre></div>
+
+    <div class="label">Example — "My campaign is not delivering impressions" (CMP-4491)</div>
+    <div class="step-list">
+      <div class="step-item">
+        <div class="step-badge" style="background:var(--purple-dim);color:var(--purple)">R1</div>
+        <div class="step-content"><h4>Round 1 — Parallel</h4>
+          <p><code>getCampaignStatus("CMP-4491")</code> → status=PAUSED, budget=$0, bid=$0.95 &lt; floor=$1.20, audience=0<br>
+          <code>searchKnowledgeBase("campaign not delivering")</code> → 3 KB articles returned</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-badge" style="background:var(--amber-dim);color:var(--amber)">R2</div>
+        <div class="step-content"><h4>Round 2 — Gemini wants more data</h4>
+          <p><code>getHourlySpendCurve("CMP-4491", days=3)</code> → budget hit 08:03 AM, pacingMode=ASAP</p></div>
+      </div>
+      <div class="step-item">
+        <div class="step-badge" style="background:var(--green-dim);color:var(--green)">R3</div>
+        <div class="step-content"><h4>Round 3 — Final text answer (loop exits)</h4>
+          <p>Gemini synthesises 4 root causes: PAUSED status · Budget exhausted at 08:03 AM · Bid $0.95 &lt; floor $1.20 · Audience size 0</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 4 ── -->
+  <div class="section" id="s4">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--amber-dim);color:var(--amber)">4</div>
+      <div><h2>Datastore Seed Process</h2><p>How seed-knowledge-base.sh populates Vertex AI Search</p></div>
+    </div>
+    <div class="step-list">
+      <div class="step-item"><div class="step-badge" style="background:var(--bg3);color:var(--text2)">1</div><div class="step-content"><h4>Create datastore</h4><p>POST to Discovery Engine API → creates <code>adtech-kb</code>. Returns 409 if already exists — safe to re-run.</p></div></div>
+      <div class="step-item"><div class="step-badge" style="background:var(--bg3);color:var(--text2)">2</div><div class="step-content"><h4>Wait 30s</h4><p>GCP needs provisioning time before documents can be imported.</p></div></div>
+      <div class="step-item"><div class="step-badge" style="background:var(--bg3);color:var(--text2)">3</div><div class="step-content"><h4>Upload docs to GCS</h4><p>Creates <code>gs://{project}-kb-docs</code> bucket. Uploads all JSON files from <code>kb-docs/</code>.</p></div></div>
+      <div class="step-item"><div class="step-badge" style="background:var(--purple-dim);color:var(--purple)">4</div><div class="step-content"><h4>Import into Vertex AI Search</h4><p>Triggers chunking (512-token passages) → embedding (text-embedding-004, 768 dims) → ScaNN ANN index. Returns LRO operation name.</p></div></div>
+      <div class="step-item"><div class="step-badge" style="background:var(--bg3);color:var(--text2)">5</div><div class="step-content"><h4>Poll until done</h4><p>Checks every 30s until <code>done: true</code>. Takes 2–10 min for small datasets, up to 60 min for 1000+ docs.</p></div></div>
+      <div class="step-item"><div class="step-badge" style="background:var(--green-dim);color:var(--green)">6</div><div class="step-content"><h4>Verify with test searches</h4><p>Fires 6 test queries and confirms the right documents rank first.</p></div></div>
+    </div>
+
+    <div class="label">Document JSON format (one file per doc)</div>
+    <div class="code-wrap"><span class="code-lang">json</span><pre>{
+  <span class="c-p">"id"</span>: <span class="c-t">"doc-001-campaign-delivery-checklist"</span>,
+  <span class="c-p">"structData"</span>: {
+    <span class="c-p">"title"</span>:    <span class="c-t">"Campaign delivery eligibility checklist"</span>,
+    <span class="c-p">"category"</span>: <span class="c-t">"campaign"</span>,
+    <span class="c-p">"content"</span>:  <span class="c-t">"Full article text — THIS is what gets embedded and searched"</span>,
+    <span class="c-p">"link"</span>:     <span class="c-t">"https://support.adtech.internal/delivery-checklist"</span>
+  }
+}</pre></div>
+  </div>
+
+  <!-- ── 5 ── -->
+  <div class="section" id="s5">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--amber-dim);color:var(--amber)">5</div>
+      <div><h2>KB Dataset — Quality Rules</h2><p>The content field determines search quality</p></div>
+    </div>
+    <div class="two-col">
+      <div>
+        <div class="callout danger"><span class="callout-icon">✗</span><div><strong>Bad (thin content)</strong><br>"Contact support if your campaign is not delivering."<br><br>No field names, no thresholds, no steps — will NOT match tool output.</div></div>
+      </div>
+      <div>
+        <div class="callout success"><span class="callout-icon">✓</span><div><strong>Good (rich content)</strong><br>"If budgetRemaining=$0.00, delivery stops. If currentBid &lt; bidFloor, all auctions lost. audienceSize must be ≥ 1000. Fix: raise bid to bidFloor + $0.10."</div></div>
+      </div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Rule</th><th>Why it matters</th><th>Example</th></tr></thead>
+      <tbody>
+        <tr><td>Use exact API field names</td><td>Gemini cross-references KB text with tool result JSON keys</td><td class="purple" style="font-family:var(--mono);font-size:11px">budgetRemaining, bidFloor, audienceSize</td></tr>
+        <tr><td>Include error codes verbatim</td><td>Support queries often quote exact codes</td><td class="warn" style="font-family:var(--mono);font-size:11px">POLICY_VIOLATION, INVALID_HASH_FORMAT</td></tr>
+        <tr><td>State thresholds as numbers</td><td>Gemini flags when live data crosses threshold</td><td class="blue" style="font-family:var(--mono);font-size:11px">&lt;20% match rate = ITP impact</td></tr>
+        <tr><td>Number the fix steps</td><td>Gemini re-uses numbered lists in final response</td><td>1. Check X → 2. If Y, do Z</td></tr>
+        <tr><td>One topic per document</td><td>Cleaner chunking, higher retrieval precision</td><td>Separate docs for "bid floor" and "budget"</td></tr>
+        <tr><td>150–800 words per doc</td><td>Short docs don't chunk well</td><td>Aim for 200–500 words</td></tr>
+      </tbody>
+    </table></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Volume</th><th>Quality</th><th>When to use</th></tr></thead>
+      <tbody>
+        <tr><td>5–20 docs</td><td class="warn">Low — narrow coverage</td><td>MVP / POC</td></tr>
+        <tr><td>20–80 docs</td><td class="ok">Good — covers main tickets</td><td>Production launch</td></tr>
+        <tr><td>80–500 docs</td><td class="ok">Excellent — fine-grained</td><td>Mature support</td></tr>
+        <tr><td>500+ docs</td><td class="blue">Best — handles edge cases</td><td>Enterprise</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- ── 6 ── -->
+  <div class="section" id="s6">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--amber-dim);color:var(--amber)">6</div>
+      <div><h2>Source Conversion Scripts</h2><p>Export from existing systems instead of writing from scratch</p></div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Source</th><th>Export method</th><th>Effort</th></tr></thead>
+      <tbody>
+        <tr><td>Resolved tickets</td><td>Export from CRM, cluster by topic → highest quality</td><td class="ok">Best</td></tr>
+        <tr><td>Zendesk</td><td>Help Center API → articles.json → convert</td><td class="ok">Low</td></tr>
+        <tr><td>Confluence</td><td>REST API → HTML → strip tags → JSON</td><td class="ok">Low</td></tr>
+        <tr><td>Notion</td><td>Export Markdown → convert → JSON</td><td class="warn">Medium</td></tr>
+        <tr><td>Google Docs</td><td>Drive API or manual copy</td><td class="warn">Medium</td></tr>
+        <tr><td>PDF manuals</td><td>pdfminer text extract → strip → JSON</td><td class="bad">High</td></tr>
+      </tbody>
+    </table></div>
+    <div class="code-wrap"><span class="code-lang">python</span><pre><span class="c-g">#!/usr/bin/env python3  —  convert_to_kb.py</span>
+<span class="c-p">import</span> json, re
+
+<span class="c-p">def</span> <span class="c-t">strip_html</span>(text):
+    text = re.sub(<span class="c-t">r'&lt;[^&gt;]+&gt;'</span>, <span class="c-t">' '</span>, text)
+    <span class="c-p">return</span> re.sub(<span class="c-t">r'\s+'</span>, <span class="c-t">' '</span>, text).strip()
+
+<span class="c-p">def</span> <span class="c-t">to_kb_doc</span>(doc_id, title, content, category=<span class="c-t">"general"</span>, link=<span class="c-t">""</span>):
+    <span class="c-p">return</span> {
+        <span class="c-t">"id"</span>: doc_id,
+        <span class="c-t">"structData"</span>: {
+            <span class="c-t">"title"</span>:    title.strip(),
+            <span class="c-t">"category"</span>: category,
+            <span class="c-t">"content"</span>:  strip_html(content),
+            <span class="c-t">"link"</span>:     link
+        }
+    }
+
+<span class="c-g"># Zendesk export</span>
+<span class="c-p">def</span> <span class="c-t">from_zendesk</span>(path):
+    data = json.load(open(path))
+    <span class="c-p">return</span> [
+        to_kb_doc(<span class="c-t">f"zd-{a['id']}"</span>, a[<span class="c-t">'title'</span>], a[<span class="c-t">'body'</span>],
+                  a.get(<span class="c-t">'section'</span>,{}).get(<span class="c-t">'name'</span>,<span class="c-t">'general'</span>).lower(),
+                  a.get(<span class="c-t">'html_url'</span>,<span class="c-t">''</span>))
+        <span class="c-p">for</span> a <span class="c-p">in</span> data.get(<span class="c-t">'articles'</span>, []) <span class="c-p">if not</span> a.get(<span class="c-t">'draft'</span>)
+    ]</pre></div>
+  </div>
+
+  <!-- ── 7 ── -->
+  <div class="section" id="s7">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--green-dim);color:var(--green)">7</div>
+      <div><h2>POC Project Structure</h2><p>Complete compilable project at adtech-support-poc/</p></div>
+    </div>
+    <div class="two-col">
+      <div>
+        <div class="label">Real (actual GCP services)</div>
+        <div class="kv">
+          <div class="kv-row"><span class="kv-key">VertexAIClient</span><span class="kv-val ok">Real Gemini 1.5 Pro</span></div>
+          <div class="kv-row"><span class="kv-key">KnowledgeBaseClient</span><span class="kv-val ok">Real Vertex AI Search</span></div>
+        </div>
+        <div class="label">Mocked (hardcoded JSON)</div>
+        <div class="kv">
+          <div class="kv-row"><span class="kv-key">CampaignApiClient</span><span class="kv-val warn">Mock — 3 scenarios</span></div>
+          <div class="kv-row"><span class="kv-key">SegmentApiClient</span><span class="kv-val warn">Mock</span></div>
+          <div class="kv-row"><span class="kv-key">CreativeApiClient</span><span class="kv-val warn">Mock</span></div>
+          <div class="kv-row"><span class="kv-key">PixelApiClient</span><span class="kv-val warn">Mock</span></div>
+          <div class="kv-row"><span class="kv-key">BrandSafetyApiClient</span><span class="kv-val warn">Mock</span></div>
+          <div class="kv-row"><span class="kv-key">DealApiClient</span><span class="kv-val warn">Mock</span></div>
+          <div class="kv-row"><span class="kv-key">FraudApiClient</span><span class="kv-val warn">Mock</span></div>
+          <div class="kv-row"><span class="kv-key">ReportingApiClient</span><span class="kv-val warn">Mock</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="label">Removed vs original</div>
+        <div class="kv">
+          <div class="kv-row"><span class="kv-key">Database</span><span class="kv-val">H2 in-memory (no Cloud SQL)</span></div>
+          <div class="kv-row"><span class="kv-key">Pub/Sub</span><span class="kv-val bad">Removed — sync only</span></div>
+          <div class="kv-row"><span class="kv-key">Secret Manager</span><span class="kv-val">Env vars instead</span></div>
+          <div class="kv-row"><span class="kv-key">IAM Auth</span><span class="kv-val">--allow-unauthenticated</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="code-wrap"><span class="code-lang">tree</span><pre>adtech-support-poc/
+├── pom.xml                          <span class="c-g"># Spring Boot 3.2, H2, Vertex AI, Lombok</span>
+├── Dockerfile                       <span class="c-g"># eclipse-temurin:21-jre-alpine</span>
+├── setup-kb.sh                      <span class="c-g"># One-shot KB setup — run before deploy</span>
+├── CONVERSATION.md / .html          <span class="c-g"># These notes</span>
+├── kb-docs/                         <span class="c-g"># 10 JSON knowledge base documents</span>
+└── src/main/java/com/adtech/agent/
+    ├── SupportAgentApplication.java <span class="c-g"># @SpringBootApplication + @EnableAsync</span>
+    ├── config/AsyncConfig.java      <span class="c-g"># ThreadPoolTaskExecutor (core=10, max=20)</span>
+    ├── api/SupportController.java   <span class="c-g"># POST /api/v1/support/query</span>
+    ├── orchestrator/AgentOrchestrator.java
+    ├── vertex/VertexAIClient.java
+    ├── vertex/AdTechToolDefinitions.java
+    ├── tools/ToolExecutor.java
+    ├── apis/                        <span class="c-g"># 8 mock + 1 real client</span>
+    └── ticket/TicketService.java    <span class="c-g"># JPA + H2</span></pre></div>
+  </div>
+
+  <!-- ── 8 ── -->
+  <div class="section" id="s8">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--green-dim);color:var(--green)">8</div>
+      <div><h2>CampaignApiClient — Mock Scenarios</h2><p>Scenario routing by campaignId suffix</p></div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>campaignId ends in</th><th>e.g.</th><th>Scenario</th><th>Issues Gemini diagnoses</th></tr></thead>
+      <tbody>
+        <tr><td class="bad">1</td><td>CMP-4491</td><td>PAUSED + budget $0 + bid &lt; floor + audience 0</td><td class="bad">4 root causes</td></tr>
+        <tr><td class="ok">2</td><td>CMP-4492</td><td>ACTIVE + healthy budget + good bid</td><td class="ok">No issues</td></tr>
+        <tr><td class="warn">3</td><td>CMP-4493</td><td>ACTIVE + bid below floor only</td><td class="warn">1 issue — raise bid</td></tr>
+        <tr><td>other</td><td>CMP-9999</td><td>PAUSED + budget $0 (default)</td><td class="bad">2 root causes</td></tr>
+      </tbody>
+    </table></div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Method</th><th>Returns</th><th>Tool name</th></tr></thead>
+      <tbody>
+        <tr><td>getCampaignStatus(id)</td><td>status, budgetRemaining, bidFloor, currentBid, audienceSize</td><td>getCampaignStatus</td></tr>
+        <tr><td>getFrequencySettings(id)</td><td>campaignLevelCap, lineItemCap, effectiveMaxPerUser, warning</td><td>getCampaignFrequencySettings</td></tr>
+        <tr><td>getHourlySpendCurve(id, days)</td><td>3-day spend data, pacingMode=ASAP, budgetHitTime=08:03 AM</td><td>getHourlySpendCurve</td></tr>
+        <tr><td>getPacingSettings(id)</td><td>pacingMode=ASAP, recommendation=switch to EVEN</td><td>getPacingSettings</td></tr>
+        <tr><td>getPerformanceMetrics(id, range)</td><td>CTR=0.90%, ROAS=2.3x, CPC=$0.82, conversions=47</td><td>getPerformanceMetrics</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- ── 9 ── -->
+  <div class="section" id="s9">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--amber-dim);color:var(--amber)">9</div>
+      <div><h2>10 KB Documents</h2><p>Located in kb-docs/ — covers all major AdTech issue types</p></div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>#</th><th>Topic</th><th>Key API fields referenced</th></tr></thead>
+      <tbody>
+        <tr><td>doc-001</td><td>Campaign delivery checklist</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">status, budgetRemaining, bidFloor, audienceSize, flightEnd</td></tr>
+        <tr><td>doc-002</td><td>Bid floor guide</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">currentBid, bidFloor, platform fees, effective bid calculation</td></tr>
+        <tr><td>doc-003</td><td>Budget exhaustion</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">ASAP/EVEN/AHEAD pacing, budgetHitTime, dailyBudget</td></tr>
+        <tr><td>doc-004</td><td>Segment upload failures</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">SHA-256 vs MD5, 64-char hex, audienceSize ≥ 1000</td></tr>
+        <tr><td>doc-005</td><td>PMP deal zero bids</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">buyerSeatIdOnDeal, dspRegisteredSeatId, seat mismatch</td></tr>
+        <tr><td>doc-006</td><td>Pixel attribution + ITP</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">cookieMatchRate &lt;20%, safariFraction, server-side fix</td></tr>
+        <tr><td>doc-007</td><td>Creative disapproved</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">POLICY_VIOLATION, LANDING_PAGE_NOT_ACCESSIBLE, resubmit</td></tr>
+        <tr><td>doc-008</td><td>Frequency caps</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">campaignLevelCap + lineItemCap additive, crossDeviceCapEnabled</td></tr>
+        <tr><td>doc-009</td><td>IVT / click fraud</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">sivtRate &gt;5%, givtRate &gt;3%, burst click patterns, Tor IPs</td></tr>
+        <tr><td>doc-010</td><td>DSP vs GAM discrepancy</td><td style="font-family:var(--mono);font-size:11px;color:var(--blue)">&lt;10% acceptable, timing differences, reconciliation process</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- ── 10 ── -->
+  <div class="section" id="s10">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--amber-dim);color:var(--amber)">10</div>
+      <div><h2>setup-kb.sh</h2><p>Run once before deploying — creates and seeds the Vertex AI Search datastore</p></div>
+    </div>
+    <div class="code-wrap"><span class="code-lang">bash</span><pre><span class="c-g"># Run from project root</span>
+<span class="c-p">export</span> PROJECT_ID=<span class="c-t">adtech-support-poc</span>
+chmod +x setup-kb.sh
+./setup-kb.sh
+
+<span class="c-g"># Expected output:</span>
+<span class="c-t">✓ 'campaign not delivering impressions'   → Campaign delivery checklist</span>
+<span class="c-t">✓ 'bid below floor price'                 → Bid floor configuration</span>
+<span class="c-t">✓ 'budget exhausted early morning'        → Budget exhaustion</span>
+<span class="c-t">✓ 'audience segment upload SHA-256 error' → Segment upload failures</span>
+<span class="c-t">✓ 'PMP deal zero bid requests'            → PMP deal troubleshooting</span>
+<span class="c-t">✓ 'pixel fires but conversions missing'   → Pixel attribution ITP</span></pre></div>
+  </div>
+
+  <!-- ── 11 ── -->
+  <div class="section" id="s11">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--blue-dim);color:var(--blue)">11</div>
+      <div><h2>Full Deploy Steps — GCP</h2><p>Complete sequence from zero to live Cloud Run service</p></div>
+    </div>
+    <div class="code-wrap"><span class="code-lang">bash</span><pre><span class="c-g"># ── 1. Install gcloud CLI ─────────────────────────────────────</span>
+brew install --cask google-cloud-sdk
+gcloud version   <span class="c-g"># verify 470+</span>
+
+<span class="c-g"># ── 2. Authenticate ──────────────────────────────────────────</span>
+gcloud auth login
+gcloud auth application-default login
+
+<span class="c-g"># ── 3. Create project ────────────────────────────────────────</span>
+gcloud projects create adtech-support-poc --name=<span class="c-t">"AdTech Support POC"</span>
+gcloud config set project adtech-support-poc
+
+<span class="c-g"># ── 4. Link billing ──────────────────────────────────────────</span>
+gcloud billing accounts list
+gcloud billing projects link adtech-support-poc \
+  --billing-account=<span class="c-t">YOUR_BILLING_ACCOUNT_ID</span>
+
+<span class="c-g"># ── 5. Enable APIs ───────────────────────────────────────────</span>
+gcloud services enable \
+  aiplatform.googleapis.com \
+  discoveryengine.googleapis.com \
+  run.googleapis.com \
+  cloudbuild.googleapis.com \
+  storage.googleapis.com
+
+<span class="c-g"># ── 6. Setup KB datastore (~10 min) ─────────────────────────</span>
+<span class="c-p">export</span> PROJECT_ID=adtech-support-poc
+./setup-kb.sh
+
+<span class="c-g"># ── 7a. Build JAR locally (needs Java 21) ────────────────────</span>
+<span class="c-p">export</span> JAVA_HOME=$(/usr/libexec/java_home -v 21)
+mvn clean package -DskipTests
+
+<span class="c-g"># ── 7b. OR build entirely on GCP (no Java needed) ────────────</span>
+<span class="c-g"># cloudbuild.yaml handles Maven + Docker on Cloud Build</span>
+
+<span class="c-g"># ── 8. Build Docker image on Cloud Build ─────────────────────</span>
+gcloud builds submit \
+  --tag gcr.io/$PROJECT_ID/adtech-support-poc:latest \
+  --timeout=15m .
+
+<span class="c-g"># ── 9. Deploy to Cloud Run ───────────────────────────────────</span>
+gcloud run deploy adtech-support-poc \
+  --image gcr.io/$PROJECT_ID/adtech-support-poc:latest \
+  --platform managed --region us-central1 \
+  --memory 1Gi --cpu 1 \
+  --min-instances 0 --max-instances 2 \
+  --allow-unauthenticated \
+  --set-env-vars PROJECT_ID=$PROJECT_ID,KB_DATASTORE_ID=adtech-kb
+
+<span class="c-g"># ── 10. Get live URL ──────────────────────────────────────────</span>
+gcloud run services describe adtech-support-poc \
+  --region us-central1 --format <span class="c-t">"value(status.url)"</span></pre></div>
+
+    <div class="kv">
+      <div class="kv-row"><span class="kv-key">Account + billing setup</span><span class="kv-val">5 min</span></div>
+      <div class="kv-row"><span class="kv-key">Enable APIs</span><span class="kv-val">2 min</span></div>
+      <div class="kv-row"><span class="kv-key">setup-kb.sh (indexing)</span><span class="kv-val warn">10 min</span></div>
+      <div class="kv-row"><span class="kv-key">mvn package</span><span class="kv-val">2 min</span></div>
+      <div class="kv-row"><span class="kv-key">gcloud builds submit</span><span class="kv-val">3–5 min</span></div>
+      <div class="kv-row"><span class="kv-key">gcloud run deploy</span><span class="kv-val">2 min</span></div>
+      <div class="kv-row"><span class="kv-key"><strong>Total</strong></span><span class="kv-val ok"><strong>~25 minutes</strong></span></div>
+    </div>
+  </div>
+
+  <!-- ── 12 ── -->
+  <div class="section" id="s12">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--blue-dim);color:var(--blue)">12</div>
+      <div><h2>Mac vs GCP — What Runs Where</h2><p>Exact boundary between local and cloud execution</p></div>
+    </div>
+    <div class="flow-diagram"><span class="flow-mac">YOUR MAC                         </span> <span class="flow-gcp"> GCP CLOUD</span>
+<span class="flow-mac">─────────────────                </span> <span class="flow-gcp">──────────────────────────────────</span>
+<span class="flow-mac">gcloud CLI</span>
+  │
+  ├── auth login         <span class="flow-arrow">──────→</span>  Google OAuth
+  │
+  ├── services enable    <span class="flow-arrow">──────→</span>  Enable Vertex AI, Cloud Run APIs
+  │
+  ├── setup-kb.sh        <span class="flow-arrow">──────→</span>  Creates:
+  │     (REST calls)               ├── Vertex AI Search datastore
+  │                                ├── GCS bucket
+  │                                └── Uploads + indexes 10 docs
+  │
+  ├── <span class="flow-mac">mvn package</span>
+  │   <span class="flow-mac">(runs LOCALLY)</span>
+  │   <span class="flow-mac">→ produces JAR on your Mac</span>
+  │
+  ├── builds submit      <span class="flow-arrow">──────→</span>  Cloud Build:
+  │   (uploads JAR)                ├── Receives your code + JAR
+  │                                ├── Builds Docker image
+  │                                └── Pushes to gcr.io
+  │
+  ├── run deploy         <span class="flow-arrow">──────→</span>  Cloud Run:
+  │                                └── Runs Spring Boot app 24/7
+  │
+  └── curl test          <span class="flow-arrow">──────→</span>  Hits live Cloud Run URL
+                                   └── Gemini processes query
+                                   └── Returns answer to your Mac</div>
+
+    <div class="two-col">
+      <div>
+        <div class="label">Your Mac needs</div>
+        <div class="findings">
+          <div class="finding"><span class="finding-num" style="background:var(--green)">✓</span><span class="finding-text">gcloud CLI installed</span></div>
+          <div class="finding"><span class="finding-num" style="background:var(--green)">✓</span><span class="finding-text">Source code files</span></div>
+          <div class="finding"><span class="finding-num" style="background:var(--green)">✓</span><span class="finding-text">Internet connection</span></div>
+          <div class="finding"><span class="finding-num" style="background:var(--green)">✓</span><span class="finding-text">Java 21 + Maven (only if NOT using cloudbuild.yaml)</span></div>
+        </div>
+      </div>
+      <div>
+        <div class="label">Your Mac does NOT need</div>
+        <div class="findings" style="border-left-color:var(--red)">
+          <div class="finding"><span class="finding-num" style="background:var(--red)">✗</span><span class="finding-text">Java 21 (if using cloudbuild.yaml)</span></div>
+          <div class="finding"><span class="finding-num" style="background:var(--red)">✗</span><span class="finding-text">Maven (if using cloudbuild.yaml)</span></div>
+          <div class="finding"><span class="finding-num" style="background:var(--red)">✗</span><span class="finding-text">Docker</span></div>
+          <div class="finding"><span class="finding-num" style="background:var(--red)">✗</span><span class="finding-text">Any running servers</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── 13 ── -->
+  <div class="section" id="s13">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--blue-dim);color:var(--blue)">13</div>
+      <div><h2>Connect gcloud to Mac Terminal</h2><p>Step-by-step first-time setup</p></div>
+    </div>
+    <div class="code-wrap"><span class="code-lang">bash</span><pre><span class="c-g"># Step 1 — Install (Homebrew)</span>
+brew install --cask google-cloud-sdk
+
+<span class="c-g"># Step 2 — Restart terminal, then login (opens browser)</span>
+gcloud auth login
+gcloud auth application-default login   <span class="c-g"># for Spring Boot ADC</span>
+
+<span class="c-g"># Step 3 — Create + set project</span>
+gcloud projects create adtech-support-poc
+gcloud config set project adtech-support-poc
+
+<span class="c-g"># Step 4 — Verify connected</span>
+gcloud auth list
+<span class="c-g"># Shows: * your@gmail.com  (active)</span>
+
+gcloud config list
+<span class="c-g"># Shows:</span>
+<span class="c-g"># [core]</span>
+<span class="c-g"># account = your@gmail.com</span>
+<span class="c-g"># project = adtech-support-poc</span></pre></div>
+  </div>
+
+  <!-- ── 14 ── -->
+  <div class="section" id="s14">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--blue-dim);color:var(--blue)">14</div>
+      <div><h2>Test Queries</h2><p>5 scenarios to validate the deployed service</p></div>
+    </div>
+    <div class="code-wrap"><span class="code-lang">bash</span><pre><span class="c-g"># Get service URL</span>
+SERVICE_URL=$(gcloud run services describe adtech-support-poc \
+  --region us-central1 --format <span class="c-t">"value(status.url)"</span>)
+
+<span class="c-g"># Test 1 — All 4 issues (PAUSED + budget + bid + audience)</span>
+curl -X POST <span class="c-t">"$SERVICE_URL/api/v1/support/query"</span> \
+  -H <span class="c-t">"Content-Type: application/json"</span> \
+  -d <span class="c-t">'{"query":"My campaign is not delivering any impressions",
+      "advertiserId":"ADV-8821","campaignId":"CMP-4491","accountTier":"ENTERPRISE"}'</span>
+
+<span class="c-g"># Test 2 — Healthy campaign (expect: no issues)</span>
+curl -X POST <span class="c-t">"$SERVICE_URL/api/v1/support/query"</span> \
+  -H <span class="c-t">"Content-Type: application/json"</span> \
+  -d <span class="c-t">'{"query":"Why is my campaign not delivering?","campaignId":"CMP-4492"}'</span>
+
+<span class="c-g"># Test 3 — Bid below floor only</span>
+curl -X POST <span class="c-t">"$SERVICE_URL/api/v1/support/query"</span> \
+  -H <span class="c-t">"Content-Type: application/json"</span> \
+  -d <span class="c-t">'{"query":"Campaign active but zero impressions","campaignId":"CMP-4493"}'</span>
+
+<span class="c-g"># Test 4 — PMP deal zero bid requests</span>
+curl -X POST <span class="c-t">"$SERVICE_URL/api/v1/support/query"</span> \
+  -H <span class="c-t">"Content-Type: application/json"</span> \
+  -d <span class="c-t">'{"query":"PMP deal receiving zero bid requests","dealId":"DEAL-7723"}'</span>
+
+<span class="c-g"># Test 5 — Pixel not attributing (ITP issue)</span>
+curl -X POST <span class="c-t">"$SERVICE_URL/api/v1/support/query"</span> \
+  -H <span class="c-t">"Content-Type: application/json"</span> \
+  -d <span class="c-t">'{"query":"Pixel fires but no conversions attributed","pixelId":"PIX-3301"}'</span>
+
+<span class="c-g"># Health checks</span>
+curl <span class="c-t">"$SERVICE_URL/api/v1/support/health-check"</span>
+curl <span class="c-t">"$SERVICE_URL/actuator/health"</span></pre></div>
+  </div>
+
+  <!-- ── 15 ── -->
+  <div class="section" id="s15">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--green-dim);color:var(--green)">15</div>
+      <div><h2>GCP $300 Free Credit</h2><p>More than enough for this POC</p></div>
+    </div>
+    <div class="callout success">
+      <span class="callout-icon">$</span>
+      <div>New GCP accounts get <strong>$300 credit valid for 90 days</strong>. Estimated POC cost is <strong>$10–20 total</strong>. GCP does <strong>NOT auto-charge</strong> when credit runs out — account simply pauses.</div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Service</th><th>Usage</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td>Vertex AI Gemini 1.5 Pro</td><td>~500 test queries × 4K tokens</td><td class="warn">~$8–15</td></tr>
+        <tr><td>Vertex AI Search</td><td>~1000 search queries</td><td class="warn">~$2</td></tr>
+        <tr><td>Cloud Run</td><td>1 instance, min-instances=0</td><td class="ok">~$0–2</td></tr>
+        <tr><td>GCS</td><td>10 docs (~50KB)</td><td class="ok">$0.00</td></tr>
+        <tr><td>Cloud Build</td><td>2–3 builds (~3 min each)</td><td class="ok">$0.00 (free tier)</td></tr>
+        <tr><td>Cloud SQL, Pub/Sub</td><td>Not used in POC</td><td class="ok">$0.00</td></tr>
+        <tr><td><strong>Total</strong></td><td></td><td class="ok"><strong>~$10–20</strong></td></tr>
+      </tbody>
+    </table></div>
+    <div class="code-wrap"><span class="code-lang">bash</span><pre><span class="c-g"># Set budget alert — email at $25 and $45 spent</span>
+gcloud billing budgets create \
+  --billing-account=<span class="c-t">YOUR_BILLING_ACCOUNT_ID</span> \
+  --display-name=<span class="c-t">"AdTech POC Budget"</span> \
+  --budget-amount=50USD \
+  --threshold-rule=percent=0.5 \
+  --threshold-rule=percent=0.9</pre></div>
+  </div>
+
+  <!-- ── 16 ── -->
+  <div class="section" id="s16">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--red-dim);color:var(--red)">16</div>
+      <div><h2>Cleanup After POC — Remove Credit Card</h2><p>Safe order of operations</p></div>
+    </div>
+    <div class="step-list">
+      <div class="step-item"><div class="step-badge" style="background:var(--red-dim);color:var(--red)">1</div><div class="step-content"><h4>Delete GCP project</h4><p><code>gcloud projects delete adtech-support-poc</code> — stops ALL billing immediately</p></div></div>
+      <div class="step-item"><div class="step-badge" style="background:var(--bg3);color:var(--text3)">2</div><div class="step-content"><h4>Wait 24 hours</h4><p>GCP processes any final usage. Data is retained for 30 days then permanently deleted.</p></div></div>
+      <div class="step-item"><div class="step-badge" style="background:var(--bg3);color:var(--text3)">3</div><div class="step-content"><h4>Verify $0 balance</h4><p>Go to <code>console.cloud.google.com/billing</code> — confirm no pending charges.</p></div></div>
+      <div class="step-item"><div class="step-badge" style="background:var(--green-dim);color:var(--green)">4</div><div class="step-content"><h4>Cancel billing account</h4><p>Billing → Account Management → Cancel Billing Account → credit card removed.</p></div></div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Question</th><th>Answer</th></tr></thead>
+      <tbody>
+        <tr><td>Will I be charged after $300 runs out?</td><td class="ok">No — account pauses, never auto-charges</td></tr>
+        <tr><td>Can I remove card while credit is active?</td><td class="warn">Yes — but remaining credit is forfeited</td></tr>
+        <tr><td>Can deleted project be restored?</td><td>Yes — within 30 days</td></tr>
+        <tr><td>Card required to browse GCP console?</td><td class="ok">No — only for billing-linked projects</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <!-- ── 17 ── -->
+  <div class="section" id="s17">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--purple-dim);color:var(--purple)">17</div>
+      <div><h2>POC vs Production Comparison</h2><p>What to change to go to production</p></div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>Aspect</th><th>POC</th><th>Production</th></tr></thead>
+      <tbody>
+        <tr><td>Gemini 1.5 Pro</td><td class="ok">Real</td><td class="ok">Real</td></tr>
+        <tr><td>Vertex AI Search KB</td><td class="ok">Real</td><td class="ok">Real</td></tr>
+        <tr><td>All 8 API clients</td><td class="warn">Mock hardcoded JSON</td><td>Real WebClient → internal APIs</td></tr>
+        <tr><td>Database</td><td class="warn">H2 in-memory</td><td>Cloud SQL PostgreSQL</td></tr>
+        <tr><td>Async processing</td><td class="bad">Removed</td><td>Pub/Sub + PubSubTicketProcessor</td></tr>
+        <tr><td>Secrets</td><td class="warn">Env vars</td><td>GCP Secret Manager</td></tr>
+        <tr><td>Auth</td><td class="warn">--allow-unauthenticated</td><td>Cloud IAM / API keys</td></tr>
+        <tr><td>Min instances</td><td>0 (scale to zero)</td><td>1+ (always warm)</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout info">
+      <span class="callout-icon">→</span>
+      <div>To go from POC to production: replace each <code>return Map.of(...)</code> in mock API clients with a real <code>WebClient.get()</code> call. Method signatures stay exactly the same — Gemini doesn't know or care about the change.</div>
+    </div>
+  </div>
+
+  <!-- ── 18 ── -->
+  <div class="section" id="s18">
+    <div class="section-header">
+      <div class="section-num" style="background:var(--purple-dim);color:var(--purple)">18</div>
+      <div><h2>Key Files Reference</h2><p>Quick lookup for every important file</p></div>
+    </div>
+    <div class="tbl-wrap"><table>
+      <thead><tr><th>File</th><th>Location</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td>setup-kb.sh</td><td>project root</td><td>Create + seed Vertex AI Search datastore — run once before deploy</td></tr>
+        <tr><td>kb-docs/*.json</td><td>kb-docs/</td><td>10 KB documents covering all AdTech issue types</td></tr>
+        <tr><td>CONVERSATION.md</td><td>project root</td><td>Full conversation notes in Markdown</td></tr>
+        <tr><td>CONVERSATION.html</td><td>project root</td><td>Full conversation notes — this file (better readability)</td></tr>
+        <tr><td>SupportAgentApplication.java</td><td>agent/</td><td>Spring Boot entry point + @EnableAsync</td></tr>
+        <tr><td>AsyncConfig.java</td><td>agent/config/</td><td>Thread pool for parallel @Async tool execution</td></tr>
+        <tr><td>SupportController.java</td><td>agent/api/</td><td>REST: POST /api/v1/support/query</td></tr>
+        <tr><td>AgentOrchestrator.java</td><td>agent/orchestrator/</td><td>Agentic loop — max 6 tool rounds</td></tr>
+        <tr><td>VertexAIClient.java</td><td>agent/vertex/</td><td>Real Gemini 1.5 Pro API calls</td></tr>
+        <tr><td>AdTechToolDefinitions.java</td><td>agent/vertex/</td><td>23 FunctionDeclarations for Gemini</td></tr>
+        <tr><td>ToolExecutor.java</td><td>agent/tools/</td><td>@Async dispatcher — routes 23 tool calls</td></tr>
+        <tr><td>CampaignApiClient.java</td><td>agent/apis/</td><td>Mock — 3 scenarios by campaignId suffix (1/2/3)</td></tr>
+        <tr><td>KnowledgeBaseClient.java</td><td>agent/apis/</td><td>REAL Vertex AI Search — not mocked</td></tr>
+        <tr><td>TicketService.java</td><td>agent/ticket/</td><td>JPA entity + H2 in-memory repository</td></tr>
+        <tr><td>application.yml</td><td>resources/</td><td>Set PROJECT_ID + KB_DATASTORE_ID env vars before deploy</td></tr>
+        <tr><td>pom.xml</td><td>project root</td><td>Spring Boot 3.2, H2, google-cloud-aiplatform 3.36.0</td></tr>
+        <tr><td>Dockerfile</td><td>project root</td><td>eclipse-temurin:21-jre-alpine</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+</main>
+
+<script>
+  // Highlight active nav link on scroll
+  const sections = document.querySelectorAll('.section');
+  const navLinks = document.querySelectorAll('nav a');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        navLinks.forEach(a => a.classList.remove('active'));
+        const link = document.querySelector(`nav a[href="#${e.target.id}"]`);
+        if (link) link.classList.add('active');
+      }
+    });
+  }, { threshold: 0.3 });
+  sections.forEach(s => observer.observe(s));
+</script>
+</body>
+</html>

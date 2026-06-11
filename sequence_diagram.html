@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AdTech Support Agent — Sequence Diagram</title>
+<style>
+  :root {
+    --bg:       #0f1117;
+    --bg2:      #181c25;
+    --bg3:      #1e2330;
+    --border:   #2a2f3d;
+    --text:     #e2e6f0;
+    --text2:    #9aa3b8;
+    --text3:    #5f6880;
+    --green:    #1db87a;
+    --purple:   #7f77dd;
+    --amber:    #d4820f;
+    --blue:     #4a9eff;
+    --red:      #e05252;
+    --teal:     #1adada;
+    --sans:     -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --mono:     'JetBrains Mono', 'Fira Code', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); padding: 32px; min-height: 100vh; }
+
+  h1 { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: var(--text2); margin-bottom: 28px; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 24px; }
+  .tab {
+    padding: 7px 16px; border-radius: 6px; font-size: 12px; font-weight: 500;
+    cursor: pointer; border: 1px solid var(--border); background: var(--bg2);
+    color: var(--text2); transition: all .12s;
+  }
+  .tab.active { background: var(--purple); border-color: var(--purple); color: #fff; }
+  .tab:hover:not(.active) { border-color: var(--purple); color: var(--text); }
+
+  /* ── Diagram container ── */
+  .diagram { overflow-x: auto; }
+  svg { display: block; }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex; gap: 16px; flex-wrap: wrap;
+    margin-top: 20px; padding: 12px 16px;
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<h1>AdTech Support Agent — Sequence Diagram</h1>
+<p class="subtitle">Full request flow from user query to final answer · Groq (Llama 3.3 70B) + Vertex AI Search + Mock APIs</p>
+
+<div class="tabs">
+  <div class="tab active" onclick="showDiagram('full')">Full Flow</div>
+  <div class="tab" onclick="showDiagram('campaign')">Campaign Query</div>
+  <div class="tab" onclick="showDiagram('deal')">PMP Deal Query</div>
+  <div class="tab" onclick="showDiagram('pixel')">Pixel Attribution</div>
+</div>
+
+<div class="diagram" id="diagram"></div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#4a9eff"></div>HTTP / REST</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#7f77dd"></div>Internal Java call</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#1db87a"></div>Async / Parallel</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#d4820f"></div>External API</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#e05252"></div>Return / Response</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#1adada"></div>Loop / Decision</div>
+</div>
+
+<script>
+// ── Diagram data ──────────────────────────────────────────────────────────────
+
+const DIAGRAMS = {
+
+full: {
+  title: 'Full System Flow — "My campaign is not delivering"',
+  actors: [
+    { id: 'client',       label: 'Client\n(curl/frontend)', color: '#4a9eff' },
+    { id: 'controller',   label: 'Support\nController',     color: '#7f77dd' },
+    { id: 'orchestrator', label: 'Agent\nOrchestrator',     color: '#7f77dd' },
+    { id: 'groq',         label: 'Groq API\n(Llama 3.3)',   color: '#d4820f' },
+    { id: 'executor',     label: 'Tool\nExecutor',          color: '#7f77dd' },
+    { id: 'mockapis',     label: 'Mock API\nClients',       color: '#1db87a' },
+    { id: 'kbclient',     label: 'Knowledge\nBase Client',  color: '#1db87a' },
+    { id: 'vertexsearch', label: 'Vertex AI\nSearch',       color: '#d4820f' },
+    { id: 'db',           label: 'H2\nDatabase',            color: '#5f6880' },
+  ],
+  steps: [
+    { from: 'client',       to: 'controller',   label: 'POST /api/v1/support/query\n{query, campaignId, advertiserId}',   color: '#4a9eff',  type: 'call' },
+    { from: 'controller',   to: 'orchestrator', label: 'process(query, AgentContext)',                                     color: '#7f77dd',  type: 'call' },
+    { from: 'orchestrator', to: 'orchestrator', label: 'buildContextualQuery()\ninject entity IDs into prompt',            color: '#1adada',  type: 'self' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 1: send query + 23 tool schemas\n[userMessage + tool definitions]', color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: 'function_calls: [\n  getCampaignStatus(CMP-4491)\n  searchKnowledgeBase("campaign not delivering")\n]', color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'executor',     label: 'execute() — PARALLEL @Async\nCompletableFuture × 2',              color: '#1db87a',  type: 'call' },
+    { from: 'executor',     to: 'mockapis',     label: 'getCampaignStatus("CMP-4491")',                                    color: '#1db87a',  type: 'call' },
+    { from: 'mockapis',     to: 'executor',     label: '{status:PAUSED, budget:$0, bid:$0.95, floor:$1.20, audience:0}',  color: '#e05252',  type: 'return' },
+    { from: 'executor',     to: 'kbclient',     label: 'search("campaign not delivering", 3)',                             color: '#1db87a',  type: 'call' },
+    { from: 'kbclient',     to: 'vertexsearch', label: 'SearchRequest → adtech-kb datastore',                             color: '#d4820f',  type: 'call' },
+    { from: 'vertexsearch', to: 'kbclient',     label: '[delivery-checklist, budget-exhaustion, bid-floor-guide]',        color: '#e05252',  type: 'return' },
+    { from: 'kbclient',     to: 'executor',     label: '{count:3, summary:"...", results:[...]}',                         color: '#e05252',  type: 'return' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 2: history + tool results\n[getCampaignStatus result, KB result]', color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: 'function_calls: [\n  getHourlySpendCurve(CMP-4491, days=3)\n]',   color: '#e05252',  type: 'return' },
+    { from: 'executor',     to: 'mockapis',     label: 'getHourlySpendCurve("CMP-4491", 3)',                               color: '#1db87a',  type: 'call' },
+    { from: 'mockapis',     to: 'executor',     label: '{budgetHitTime:"08:03 AM", pacingMode:"ASAP"}',                   color: '#e05252',  type: 'return' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 3: full history\n[all previous results]',                   color: '#d4820f',  type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: 'TEXT: "Campaign CMP-4491 has 4 issues:\n1.PAUSED 2.Budget $0 3.Bid<Floor 4.Audience=0\nFix: resume + increase budget + raise bid..."', color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'controller',   label: 'AgentResponse(answer, toolsUsed=[4 tools], rounds=3)',            color: '#7f77dd',  type: 'return' },
+    { from: 'controller',   to: 'db',           label: 'saveTicket(status=RESOLVED_BY_AGENT)',                            color: '#5f6880',  type: 'call' },
+    { from: 'db',           to: 'controller',   label: 'Ticket{id: TKT-xxxx}',                                           color: '#e05252',  type: 'return' },
+    { from: 'controller',   to: 'client',       label: 'HTTP 200 {ticketId, answer, toolsUsed, status}',                  color: '#4a9eff',  type: 'return' },
+  ]
+},
+
+campaign: {
+  title: 'Campaign Query — "My campaign is not delivering" (CMP-4491)',
+  actors: [
+    { id: 'user',         label: 'User',              color: '#4a9eff' },
+    { id: 'orchestrator', label: 'AgentOrchestrator', color: '#7f77dd' },
+    { id: 'groq',         label: 'Groq\n(Llama 3.3)', color: '#d4820f' },
+    { id: 'campaign',     label: 'CampaignApiClient', color: '#1db87a' },
+    { id: 'kb',           label: 'KnowledgeBase\nClient', color: '#1db87a' },
+  ],
+  steps: [
+    { from: 'user',         to: 'orchestrator', label: 'query: "Campaign not delivering"\ncampaignId: CMP-4491',           color: '#4a9eff', type: 'call' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 1 — query + 23 tool schemas',                                color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: '→ getCampaignStatus(CMP-4491)\n→ searchKnowledgeBase("not delivering")', color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'campaign',     label: '⚡ PARALLEL: getCampaignStatus("CMP-4491")',                        color: '#1db87a', type: 'call' },
+    { from: 'campaign',     to: 'orchestrator', label: '{PAUSED, $0 budget, bid=$0.95 < floor=$1.20, audience=0}',         color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'kb',           label: '⚡ PARALLEL: search("campaign not delivering")',                   color: '#1db87a', type: 'call' },
+    { from: 'kb',           to: 'orchestrator', label: '[delivery checklist, budget exhaustion, bid floor guide]',         color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 2 — campaign data + KB articles',                           color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: '→ getHourlySpendCurve(CMP-4491, days=3)',                          color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'campaign',     label: 'getHourlySpendCurve("CMP-4491", 3)',                               color: '#1db87a', type: 'call' },
+    { from: 'campaign',     to: 'orchestrator', label: '{budgetHitTime: 08:03 AM, pacingMode: ASAP}',                      color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 3 — all data gathered',                                     color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: '✅ TEXT: 4 root causes + fix steps',                               color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'user',         label: 'RESOLVED: PAUSED + $0 budget + bid<floor + audience=0',            color: '#4a9eff', type: 'return' },
+  ]
+},
+
+deal: {
+  title: 'PMP Deal Query — "Zero bid requests from SSP" (DEAL-7723)',
+  actors: [
+    { id: 'user',         label: 'User',              color: '#4a9eff' },
+    { id: 'orchestrator', label: 'AgentOrchestrator', color: '#7f77dd' },
+    { id: 'groq',         label: 'Groq\n(Llama 3.3)', color: '#d4820f' },
+    { id: 'deal',         label: 'DealApiClient',     color: '#1db87a' },
+    { id: 'kb',           label: 'KnowledgeBase\nClient', color: '#1db87a' },
+  ],
+  steps: [
+    { from: 'user',         to: 'orchestrator', label: 'query: "PMP deal zero bid requests"\ndealId: DEAL-7723',           color: '#4a9eff', type: 'call' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 1 — query + 23 tool schemas',                                color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: '→ getDealStatus(DEAL-7723)\n→ getSeatMapping(DEAL-7723)\n→ searchKnowledgeBase("PMP zero bids")', color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'deal',         label: '⚡ PARALLEL: getDealStatus("DEAL-7723")',                           color: '#1db87a', type: 'call' },
+    { from: 'deal',         to: 'orchestrator', label: '{SSP:ACTIVE, DSP:ACTIVE, fixedPrice:$4.50}',                       color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'deal',         label: '⚡ PARALLEL: getSeatMapping("DEAL-7723")',                          color: '#1db87a', type: 'call' },
+    { from: 'deal',         to: 'orchestrator', label: '{buyerSeatId:"seat-adtech-001", dspSeatId:"ADTECH-001", MISMATCH!}', color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'kb',           label: '⚡ PARALLEL: search("PMP deal zero bid requests")',                 color: '#1db87a', type: 'call' },
+    { from: 'kb',           to: 'orchestrator', label: '[PMP troubleshooting guide, seat ID mismatch doc]',                color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 2 — deal data + KB articles',                                color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: '→ getDealBidStream(DEAL-7723, hours=24)',                           color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'deal',         label: 'getDealBidStream("DEAL-7723", 24)',                                 color: '#1db87a', type: 'call' },
+    { from: 'deal',         to: 'orchestrator', label: '{bidRequests: 0, bidResponses: 0}',                                 color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 3 — all data gathered',                                      color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: '✅ TEXT: Seat ID mismatch\n"seat-adtech-001" ≠ "ADTECH-001"\nFix: update buyerSeatId on SSP', color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'user',         label: 'RESOLVED: Seat ID mismatch is root cause',                         color: '#4a9eff', type: 'return' },
+  ]
+},
+
+pixel: {
+  title: 'Pixel Attribution — "Pixel fires but no conversions" (PIX-3301)',
+  actors: [
+    { id: 'user',         label: 'User',              color: '#4a9eff' },
+    { id: 'orchestrator', label: 'AgentOrchestrator', color: '#7f77dd' },
+    { id: 'groq',         label: 'Groq\n(Llama 3.3)', color: '#d4820f' },
+    { id: 'pixel',        label: 'PixelApiClient',    color: '#1db87a' },
+    { id: 'kb',           label: 'KnowledgeBase\nClient', color: '#1db87a' },
+  ],
+  steps: [
+    { from: 'user',         to: 'orchestrator', label: 'query: "Pixel fires but no conversions"\npixelId: PIX-3301',       color: '#4a9eff', type: 'call' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 1 — query + 23 tool schemas',                                color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: '→ getPixelFireLog(PIX-3301)\n→ getConversionMatchRate(PIX-3301)\n→ searchKnowledgeBase("pixel attribution ITP")', color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'pixel',        label: '⚡ PARALLEL: getPixelFireLog("PIX-3301", 24)',                      color: '#1db87a', type: 'call' },
+    { from: 'pixel',        to: 'orchestrator', label: '{totalFires:1847, topUA:"Safari/17.0 (ITP active)"}',               color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'pixel',        label: '⚡ PARALLEL: getConversionMatchRate("PIX-3301")',                   color: '#1db87a', type: 'call' },
+    { from: 'pixel',        to: 'orchestrator', label: '{cookieMatchRate:14%, safariFraction:52%, itpImpact:HIGH}',         color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'kb',           label: '⚡ PARALLEL: search("pixel attribution ITP cookieless")',           color: '#1db87a', type: 'call' },
+    { from: 'kb',           to: 'orchestrator', label: '[pixel-attribution-itp doc, server-side tracking guide]',          color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 2 — pixel + KB data',                                       color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: '→ getAttributionWindowSettings(campaignId)',                       color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'pixel',        label: 'getAttributionWindow("CMP-4492")',                                 color: '#1db87a', type: 'call' },
+    { from: 'pixel',        to: 'orchestrator', label: '{clickThroughWindow:30days} ← too long for ITP 7-day limit',       color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'groq',         label: 'Round 3 — all data gathered',                                     color: '#d4820f', type: 'call' },
+    { from: 'groq',         to: 'orchestrator', label: '✅ TEXT: ITP impact — 52% Safari users\nMatch rate 14% (critical)\nFix: server-side tracking + shorten window to 7d', color: '#e05252', type: 'return' },
+    { from: 'orchestrator', to: 'user',         label: 'RESOLVED: ITP blocking 86% of attributions',                      color: '#4a9eff', type: 'return' },
+  ]
+}
+
+};
+
+// ── SVG Renderer ──────────────────────────────────────────────────────────────
+
+function showDiagram(key) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['full','campaign','deal','pixel'][i] === key);
+  });
+  renderDiagram(DIAGRAMS[key]);
+}
+
+function renderDiagram(data) {
+  const actors  = data.actors;
+  const steps   = data.steps;
+  const nActors = actors.length;
+
+  const COL_W    = 150;
+  const ROW_H    = 64;
+  const HEAD_H   = 110;
+  const FOOT_H   = 60;
+  const PAD_L    = 40;
+  const PAD_R    = 40;
+
+  const W = PAD_L + nActors * COL_W + PAD_R;
+  const H = HEAD_H + steps.length * ROW_H + FOOT_H;
+
+  // Actor X positions
+  const ax = actors.map((_, i) => PAD_L + i * COL_W + COL_W / 2);
+
+  let svg = `<svg width="${W}" height="${H}" xmlns="http://www.w3.org/2000/svg">`;
+  svg += `<rect width="${W}" height="${H}" fill="#0f1117"/>`;
+
+  // Title
+  svg += `<text x="${W/2}" y="28" text-anchor="middle" font-family="-apple-system,sans-serif"
+    font-size="13" font-weight="600" fill="#e2e6f0">${data.title}</text>`;
+
+  // Actor boxes
+  actors.forEach((a, i) => {
+    const x = ax[i];
+    const lines = a.label.split('\n');
+    const bw = 110, bh = lines.length > 1 ? 44 : 32;
+    const bx = x - bw/2, by = 40;
+
+    svg += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"
+      fill="${a.color}22" stroke="${a.color}" stroke-width="1.5"/>`;
+    lines.forEach((line, li) => {
+      const ty = by + (bh / (lines.length + 1)) * (li + 1) + 3;
+      svg += `<text x="${x}" y="${ty}" text-anchor="middle"
+        font-family="-apple-system,sans-serif" font-size="11" font-weight="600"
+        fill="${a.color}">${line}</text>`;
+    });
+  });
+
+  // Lifelines
+  actors.forEach((a, i) => {
+    const x = ax[i];
+    svg += `<line x1="${x}" y1="${HEAD_H}" x2="${x}" y2="${H - FOOT_H}"
+      stroke="${a.color}" stroke-width="1" stroke-dasharray="4,4" opacity="0.3"/>`;
+  });
+
+  // Steps
+  steps.forEach((step, si) => {
+    const y    = HEAD_H + si * ROW_H + ROW_H / 2;
+    const fi   = actors.findIndex(a => a.id === step.from);
+    const ti   = actors.findIndex(a => a.id === step.to);
+    const x1   = ax[fi];
+    const x2   = ax[ti];
+    const color = step.color;
+    const isSelf = step.type === 'self';
+    const isReturn = step.type === 'return';
+
+    // Row background
+    svg += `<rect x="${PAD_L - 10}" y="${y - 20}" width="${W - PAD_L - PAD_R + 20}"
+      height="40" fill="${si % 2 === 0 ? '#ffffff05' : '#00000020'}"/>`;
+
+    // Step number
+    svg += `<text x="${PAD_L - 20}" y="${y + 4}" text-anchor="middle"
+      font-family="var(--mono),monospace" font-size="10" fill="#5f6880">${si + 1}</text>`;
+
+    if (isSelf) {
+      // Self-loop arrow
+      const lx = x1 + 20;
+      svg += `<path d="M${x1} ${y-8} Q${lx+30} ${y-8} ${lx+30} ${y} Q${lx+30} ${y+8} ${x1} ${y+8}"
+        fill="none" stroke="${color}" stroke-width="1.5"/>`;
+      svg += arrowHead(x1, y+8, 'left', color);
+    } else {
+      // Arrow line
+      const dash = isReturn ? '6,3' : 'none';
+      svg += `<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}"
+        stroke="${color}" stroke-width="1.5" stroke-dasharray="${dash}"
+        marker-end="url(#arr_${color.replace('#','')})"/>`;
+
+      // Arrowhead
+      const dir = x2 > x1 ? 'right' : 'left';
+      svg += arrowHead(x2, y, dir, color);
+    }
+
+    // Label
+    const lx = isSelf ? x1 + 60 : (x1 + x2) / 2;
+    const lines = step.label.split('\n');
+    const totalH = lines.length * 13;
+    lines.forEach((line, li) => {
+      const ly = y - totalH/2 + li * 13 + (isSelf ? -4 : -4);
+      svg += `<text x="${lx}" y="${ly}" text-anchor="middle"
+        font-family="-apple-system,sans-serif" font-size="10.5" fill="${color}"
+        opacity="0.95">${escapeXml(line)}</text>`;
+    });
+
+    // Activation box on receiving actor
+    if (!isSelf) {
+      const rx = ax[ti] - 5;
+      svg += `<rect x="${rx}" y="${y - 12}" width="10" height="24" rx="2"
+        fill="${color}" opacity="0.25"/>`;
+    }
+  });
+
+  // Footer lifeline caps
+  actors.forEach((a, i) => {
+    const x = ax[i];
+    const lines = a.label.split('\n');
+    const bw = 110, bh = lines.length > 1 ? 44 : 32;
+    const bx = x - bw/2, by = H - FOOT_H + 10;
+    svg += `<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="6"
+      fill="${a.color}22" stroke="${a.color}" stroke-width="1.5"/>`;
+    lines.forEach((line, li) => {
+      const ty = by + (bh / (lines.length + 1)) * (li + 1) + 3;
+      svg += `<text x="${x}" y="${ty}" text-anchor="middle"
+        font-family="-apple-system,sans-serif" font-size="11" font-weight="600"
+        fill="${a.color}">${line}</text>`;
+    });
+  });
+
+  svg += `</svg>`;
+  document.getElementById('diagram').innerHTML = svg;
+}
+
+function arrowHead(x, y, dir, color) {
+  const size = 7;
+  let pts;
+  if (dir === 'right') pts = `${x},${y} ${x-size},${y-size/2} ${x-size},${y+size/2}`;
+  else                 pts = `${x},${y} ${x+size},${y-size/2} ${x+size},${y+size/2}`;
+  return `<polygon points="${pts}" fill="${color}"/>`;
+}
+
+function escapeXml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+showDiagram('full');
+</script>
+</body>
+</html>
